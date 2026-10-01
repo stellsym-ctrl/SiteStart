@@ -36,6 +36,9 @@ what was rejected.
 | [021](0021-contractor-type-general-or-specialty.md) | Contractor type is General or Specialty, from CSLB classifications | Accepted |
 | [022](0022-collect-refreshes-five-weeks.md) | Each collect run refreshes the batch week and the 4 weeks before it | Accepted |
 | [023](0023-cslb-fallback-to-recent-snapshot.md) | If the CSLB download fails, keep a snapshot up to 14 days old and flag the run | Accepted |
+| [024](0024-waiting-and-hold-rechecked-leads-final.md) | Waiting and Hold permits are rechecked for 4 weeks; Leads and Excluded are final | Accepted |
+| [025](0025-duplicate-leads-same-contractor-and-street-address.md) | A contractor's leads at the same street address in the same week become one lead | Accepted |
+| [026](0026-merged-lead-value-is-the-sum.md) | A merged lead's value is the sum of its permits' values | Accepted |
 
 ## Template for new decisions
 

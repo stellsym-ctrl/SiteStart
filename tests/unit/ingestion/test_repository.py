@@ -123,7 +123,7 @@ def test_current_contractor_contacts_groups_newest_versions_by_permit(conn):
 
 def test_replace_contractors_loads_every_license_with_its_date(conn):
     loaded = repository.replace_contractors(conn, sample_licenses(), date(2026, 9, 30))
-    assert loaded == count(conn, contractors) == 211
+    assert loaded == count(conn, contractors) == 212
     assert repository.contractors_list_date(conn) == date(2026, 9, 30)
 
 
@@ -164,7 +164,7 @@ def test_a_failed_replace_leaves_the_old_snapshot(engine):
         with pytest.raises(RuntimeError), engine.begin() as conn:
             repository.replace_contractors(conn, broken_download(), date(2026, 9, 30))
         with engine.connect() as conn:
-            assert count(conn, contractors) == 211
+            assert count(conn, contractors) == 212
             assert repository.contractors_list_date(conn) == date(2026, 9, 23)
     finally:
         with engine.begin() as conn:

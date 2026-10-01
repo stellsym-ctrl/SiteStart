@@ -69,7 +69,9 @@ are in `tests/fixtures/`.
 - **Classifications:** separated by `"| "`, for example `A| B| C10| C36`. Codes are written
   inconsistently (`C-6` and `C33` both appear), so they need normalizing before comparison.
 - **Join:** 171 of the 172 numeric licenses from last week were in the file, all with a phone.
-  The one miss was `000092`, which looks like a placeholder.
+  The one miss, `000092`, is Swinerton Builders' real license 92 padded with zeros: contacts
+  sometimes pad license numbers, and CSLB never does, so `match` strips leading zeros first.
+  Over 3 years, 11 license numbers only match this way.
 
 ## PermitSF: permit types moving out of our source
 
@@ -113,6 +115,13 @@ These counts apply the rules decided in ADR-015 to ADR-017 and ADR-020.
 | Waiting | 10 | No contractor row yet |
 | Hold | 2 | License not in CSLB |
 | Excluded | 168 | 105 under $25k, 50 owner-builder, 12 by status (9 complete, 2 approved, 1 filed), 1 suspended license |
+
+The `match` program itself, run on 2026-10-01 with that day's data, gave **121 Lead, 4 Waiting,
+0 Hold and 172 Excluded**. The differences from the dry run above are expected:
+- The data is a day fresher, so 6 Waiting permits have contractors now.
+- Swinerton's zero-padded license `000092` now matches CSLB license 92.
+- `match` checks value before the contractor, so small owner-builder permits are excluded as
+  "value under $25,000".
 
 Leads cluster downtown: 94111 had 17 and 94105 had 12. Most residential ZIP codes had 2–8 each, so
 customers with narrow ZIP filters will often get lists of fewer than 5 leads.

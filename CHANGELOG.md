@@ -7,6 +7,16 @@ Nothing has been released yet, so every change so far is under Unreleased.
 
 ### Added
 
+- **`match` (Stage A, first part of A6).**
+  - ADR-024: Waiting and Hold permits are rechecked each week for 4 weeks after their issue
+    week, then excluded; Lead and Excluded are final; a late lead joins the week it became one.
+  - ADR-025 and ADR-026, for `enrich`: a contractor's leads at the same street address in the
+    same week merge into one lead, valued at the sum of its permits.
+  - `leads/match.py` gives each permit a status and reason. Checks run cheapest first, the
+    contractor still on the permit wins, and zero-padded license numbers match CSLB.
+  - `leads/repository.py` saves evaluations and never changes a Lead or Excluded row.
+  - `run_week` now runs `collect` then `match`, and prints Hold permits. On 2026-10-01's data,
+    the week of Sep 20–26 gives 121 Leads, 4 Waiting, 0 Hold and 172 Excluded.
 - **`collect`, the backfill and the single command (Stage A, steps A4, A5 and part of A8).**
   - ADR-022: each `collect` run pulls the batch week and the 4 weeks before it, with contractor
     contacts, so Waiting permits and later status changes are seen.
@@ -70,6 +80,9 @@ Nothing has been released yet, so every change so far is under Unreleased.
 
 ### Changed
 
+- `Outcome` gains `notes`: lines shown in the run output but not stored, such as Hold permits.
+- The CSLB test sample gains Swinerton Builders' license 92, which the sample week's contacts
+  write as `000092`. `docs/data-sources.md` no longer calls `000092` a placeholder.
 - An empty or cut-off CSLB download now counts as temporary (`CSLBUnavailable`) and is retried.
   On the morning of 2026-10-01 CSLB served an empty file until about 7 a.m. Pacific, apparently
   while rebuilding it.

@@ -20,6 +20,7 @@ from sitestart.core.clock import Week
 from sitestart.core.database import transaction
 from sitestart.core.outcome import Outcome
 from sitestart.ingestion import collect
+from sitestart.leads import match
 from sitestart.monitoring import repository as runs
 
 Program = Callable[..., Outcome]
@@ -27,6 +28,7 @@ Program = Callable[..., Outcome]
 # In the order they run. Each takes the week and an optional engine.
 PROGRAMS: dict[str, Program] = {
     "collect": collect.run,
+    "match": match.run,
 }
 
 log = logging.getLogger(__name__)
@@ -84,6 +86,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"{name}: {outcome.status}  {outcome.counts}")
         for flag in outcome.flags:
             print(f"  flag: {flag}")
+        for note in outcome.notes:
+            print(f"  {note}")
     return 0
 
 

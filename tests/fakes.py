@@ -32,7 +32,7 @@ def sample_contacts() -> list[datasf.ContactRow]:
 
 
 def sample_licenses() -> list[cslb.LicenseRow]:
-    """The 211 CSLB licenses in the saved sample."""
+    """The 212 CSLB licenses in the saved sample."""
     return list(cslb.read_licenses(CSLB_SAMPLE))
 
 

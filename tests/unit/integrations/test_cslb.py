@@ -26,7 +26,7 @@ def licenses():
 
 
 def test_reads_every_license_in_the_sample(licenses):
-    assert len(licenses) == 211
+    assert len(licenses) == 212
 
 
 def test_the_byte_order_mark_does_not_hide_the_first_column(licenses):

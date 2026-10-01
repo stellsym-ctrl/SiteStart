@@ -61,11 +61,11 @@ def test_first_run_stores_permits_contacts_and_licenses(committing_engine):
         "permit_rows_added": 329,
         "contact_rows_pulled": 289,
         "contact_rows_added": 289,
-        "licenses_loaded": 211,
+        "licenses_loaded": 212,
     }
     assert count(committing_engine, permits) == 329
     assert count(committing_engine, contacts) == 289
-    assert count(committing_engine, contractors) == 211
+    assert count(committing_engine, contractors) == 212
     assert snapshot_date(committing_engine) == TODAY
 
 
@@ -108,7 +108,7 @@ def test_a_cslb_outage_keeps_a_recent_snapshot_and_flags_the_run(committing_engi
     assert f"snapshot from {kept_from} was kept" in flag
     assert outcome.counts["licenses_loaded"] == 0
     assert snapshot_date(committing_engine) == kept_from
-    assert count(committing_engine, contractors) == 211
+    assert count(committing_engine, contractors) == 212
     assert count(committing_engine, permits) == 329  # the DataSF part still finished
 
 
@@ -133,4 +133,4 @@ def test_a_changed_cslb_file_is_rolled_back_and_the_snapshot_kept(committing_eng
     assert outcome.status == "Flagged"
     assert "missing columns" in outcome.flags[0]
     assert snapshot_date(committing_engine) == kept_from
-    assert count(committing_engine, contractors) == 211
+    assert count(committing_engine, contractors) == 212
