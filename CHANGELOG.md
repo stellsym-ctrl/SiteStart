@@ -71,7 +71,8 @@ Nothing has been released yet, so every change so far is under Unreleased.
 ### Changed
 
 - An empty or cut-off CSLB download now counts as temporary (`CSLBUnavailable`) and is retried.
-  On the morning of 2026-10-01 CSLB served an empty file, apparently while rebuilding it.
+  On the morning of 2026-10-01 CSLB served an empty file until about 7 a.m. Pacific, apparently
+  while rebuilding it.
 - `docs/data-sources.md` records that the city is moving permit types (reroofing, windows and
   siding, kitchen and bath remodels) to PermitSF, whose public data has no contractor or project
   value, and the drop this causes in our source.

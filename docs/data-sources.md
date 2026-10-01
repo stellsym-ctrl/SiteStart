@@ -95,9 +95,10 @@ the published data. This is a product risk for the founder; see the handoff doc'
 
 ## CSLB: when the file is unavailable
 
-On 2026-10-01 from at least 6:54 a.m. Pacific, the download answered `200 OK` with an empty
-body and the portal showed "Updated as of" with no date, apparently while CSLB rebuilt the file.
-It downloaded normally the evening before. The client treats an empty or short download as
+On 2026-10-01 the download answered `200 OK` with an empty body, and the portal showed "Updated
+as of" with no date, from at least 6:54 a.m. until between 6:59 and 7:04 a.m. Pacific. CSLB was
+apparently rebuilding the file. It downloaded normally the evening before and again from 7:04
+a.m., when it held 245,529 licenses. When the gap starts is unknown. The client treats an empty or short download as
 temporary (`CSLBUnavailable`) and retries; `collect` then keeps a snapshot up to 14 days old
 (ADR-023). If the gap regularly covers Sunday 5 a.m., the CSLB download should move to a
 different hour in Stage B.

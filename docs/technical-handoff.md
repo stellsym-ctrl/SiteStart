@@ -33,8 +33,9 @@ on Monday. The system is one Python app, one Postgres database on Supabase and o
   also checked against the live services; the live Claude check needs an API key.
 - `collect` (A4), the 3-year backfill (A5), and the single command `run_week` with run logging
   (the first part of A8). A real backfill ran locally: 71,444 permit rows and 66,994 contractor
-  contacts in 4 minutes. A real `collect` stored the week but couldn't download CSLB, which was
-  serving an empty file that morning (see Open items).
+  contacts in 4 minutes. A real `collect` then ran end to end in 25 seconds,
+  loading 245,529 licenses. The local database, with 3 years of history and the CSLB table, is
+  115 MB.
 
 **Not started:** `match`, `label`, `enrich`, `build_lists` and the lists export.
 
@@ -237,8 +238,8 @@ responses need somewhere to live: a new table or field, with an ADR.
   Reroofing moved in July 2026 (from about 300 permits a month in our source to 4), windows and
   siding in March, kitchen and bath remodels in September. Monthly permits in our source fell from
   about 2,000 to 1,363 in August 2026. Details and numbers: data-sources.md, "PermitSF".
-- **CSLB served an empty file on the morning of 2026-10-01**, apparently while rebuilding it. A
-  background check recorded when it came back (see data-sources.md). If the gap regularly covers
+- **CSLB served an empty file on the morning of 2026-10-01** until between 6:59 and 7:04 a.m.
+  Pacific, apparently while rebuilding it; when the gap starts is unknown (see data-sources.md). If the gap regularly covers
   Sunday 5 a.m., move the CSLB download to another hour in Stage B; meanwhile ADR-023's fallback
   covers one missed week. The first `collect` on a new database needs CSLB to be up, since there
   is no snapshot to fall back on.
