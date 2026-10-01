@@ -68,33 +68,26 @@ are in `tests/fixtures/`.
 
 ## Last week through the `match` rules
 
-These counts treat owner-builders as Excluded and use `revised_cost` as the value. Both are still
-open questions (see below).
+These counts apply the rules decided in ADR-015 to ADR-017 and ADR-020.
 
 | Result | Permits | Detail |
 | --- | --- | --- |
-| Lead | 118 | 88 contractors, 23 ZIP codes, median value $139k |
-| Waiting | 11 | No contractor row yet |
+| Lead | 118 | 88 contractors, 23 ZIP codes, median value $139k; 115 General, 3 Specialty (ADR-021) |
+| Waiting | 10 | No contractor row yet |
 | Hold | 2 | License not in CSLB |
-| Excluded | 167 | 113 under $25k, 53 owner-builder, 1 suspended license |
+| Excluded | 168 | 105 under $25k, 50 owner-builder, 12 by status (9 complete, 2 approved, 1 filed), 1 suspended license |
 
 Leads cluster downtown: 94111 had 17 and 94105 had 12. Most residential ZIP codes had 2–8 each, so
 customers with narrow ZIP filters will often get lists of fewer than 5 leads.
 
-## Open questions for the design
+## Decisions taken from this check
 
-Each one has a recommendation. Answering a question that changes an accepted ADR, as 4 and 5 would,
-means writing a new ADR.
-
-1. **Project value:** use `revised_cost`. It is always present and is the figure after review.
-2. **Owner-builders** (`OWNER`/`OWN`, about 18% of permits): exclude them with the reason
-   "owner-builder". The design only defines Waiting as "no contractor yet", which doesn't fit.
-3. **Which statuses can be leads:** allow only `issued` and `reinstated`. Blocking statuses misses
-   revoked, suspend, disapproved and denied, and `complete` means the work is already done.
-4. **Current version of a permit:** take the newest row among rows with `primary_address_flag = 'Y'`,
-   not simply the newest row per permit number as ADR-007 says.
-5. **Which contacts to store:** keep only `role = 'contractor'` rows, without `first_name` and
-   `last_name`. Other roles hold homeowner names that the product never uses (ADR-010).
-6. **Active license:** `PrimaryStatus = 'CLEAR'` and `ExpirationDate` today or later.
-7. **`contractor_type`:** work it out from the normalized classifications: `B` means general
-   building, otherwise specialty. 161 of last week's 171 contractors held a `B`.
+| Question | Decision |
+| --- | --- |
+| Which cost is the project value? | `revised_cost`, falling back to `estimated_cost` ([ADR-015](adr/0015-project-value-is-revised-cost.md)) |
+| What happens to owner-builder permits? | Excluded, reason "owner-builder" ([ADR-016](adr/0016-owner-builder-permits-excluded.md)) |
+| Which statuses can become leads? | Only `issued` and `reinstated` ([ADR-017](adr/0017-only-issued-and-reinstated-permits.md)) |
+| Which row is a permit's current version? | Its newest row with `primary_address_flag = 'Y'`; replaces ADR-007 ([ADR-018](adr/0018-append-only-with-primary-address-version.md)) |
+| Which contacts are stored? | Contractor rows only, with no personal names ([ADR-019](adr/0019-store-only-contractor-contacts.md)) |
+| When is a license active? | `PrimaryStatus = 'CLEAR'` and not expired ([ADR-020](adr/0020-active-license-is-clear-and-unexpired.md)) |
+| What is a lead's contractor type? | General if the license holds A, B or B2; otherwise Specialty ([ADR-021](adr/0021-contractor-type-general-or-specialty.md)) |

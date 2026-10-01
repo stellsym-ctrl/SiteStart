@@ -1,6 +1,6 @@
 # ADR-007: City data is stored append-only
 
-Status: Accepted
+Status: Superseded by ADR-018
 Date: 2026-09-30
 
 ## Context

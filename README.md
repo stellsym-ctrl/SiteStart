@@ -6,7 +6,8 @@ and enriches them, and builds a draft list for each customer. Lists are reviewed
 the dashboard, then emailed on Monday.
 
 One Python app, one Postgres database (Supabase), one Streamlit dashboard and one hourly job.
-Why each choice was made: [`docs/adr/`](docs/adr/README.md).
+Why each choice was made: [`docs/adr/`](docs/adr/README.md). Picking up the work? Start with
+[`docs/technical-handoff.md`](docs/technical-handoff.md).
 
 ## Setup
 

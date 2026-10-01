@@ -7,6 +7,16 @@ Nothing has been released yet, so every change so far is under Unreleased.
 
 ### Added
 
+- **`docs/technical-handoff.md`:** current state, setup, conventions, decisions made during the
+  build, next steps and open items, for whoever picks up the work. The README links to it.
+- **Rules for `collect`, `match` and `enrich`**, settled from the data check (ADR-015 to ADR-021):
+  - Project value is `revised_cost`.
+  - Owner-builder permits are excluded.
+  - Only `issued` and `reinstated` permits can become leads.
+  - A permit's current version is its newest primary-address row.
+  - Only contractor contacts are stored, with no personal names.
+  - A license is active when it is `CLEAR` and not expired.
+  - Contractor type is General (A, B or B-2) or Specialty.
 - **Database foundations (Stage A).**
   - ADR-014, *Proposed*: SQLAlchemy Core for tables and queries, psycopg 3 as the driver, Alembic
     for migrations, and tests against real Postgres.
@@ -24,13 +34,17 @@ Nothing has been released yet, so every change so far is under Unreleased.
 - **Data check** of DataSF permits and contacts and the CSLB License Master, against live data for
   the week of Sep 20–26, 2026.
   - `docs/data-sources.md` records endpoints, column quirks, a dry run of the `match` rules
-    (118 leads from 298 permits) and 7 open design questions.
+    (118 leads from 298 permits) and the questions it raised.
   - Real samples in `tests/fixtures/`, with personal names and homeowner fields removed.
 - **Project skeleton:** feature folders from the Software design, ADRs 001–013, import rules
   (ADR-012) enforced by import-linter, a layout test, and CI running ruff, lint-imports and pytest.
 
 ### Changed
 
+- ADR-007 is superseded by ADR-018. Append-only storage is unchanged; the current version of a
+  permit is now its newest primary-address row.
+- `docs/data-sources.md` now lists the decisions and their ADRs instead of open questions, and its
+  dry run uses the final rules: 118 leads, 10 Waiting, 2 Hold and 168 Excluded.
 - The Software design document moved from `docs/adr/design.md` to `docs/design.md`.
 - Runtime dependencies added: SQLAlchemy, psycopg, Alembic, python-dotenv and tzdata.
 - `.env.example` says to use Supabase's Session pooler connection string and adds `TEST_DATABASE_URL`.

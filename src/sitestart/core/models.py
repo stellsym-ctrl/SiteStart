@@ -52,9 +52,9 @@ def _text_array(name: str) -> sa.Column:
 
 # --- ingestion -----------------------------------------------------------------------------------
 
-# One row per DataSF permit row, appended and never edited (ADR-007). A permit has one row per
-# address; primary_address marks the main one. (record_id, data_as_of) identifies one version of
-# one row, so pulling the same version twice adds nothing.
+# One row per DataSF permit row, appended and never edited (ADR-018). A permit has one row per
+# address; its current version is the newest row with primary_address set. (record_id,
+# data_as_of) identifies one version of one row, so pulling the same version twice adds nothing.
 permits = sa.Table(
     "permits",
     metadata,
@@ -91,9 +91,9 @@ permits = sa.Table(
     sa.Index(None, "issued_date"),
 )
 
-# One row per DataSF contact row, appended and never edited (ADR-007). DataSF's id is shared by
-# several contacts on a permit; with pts_agent_id, role and data_as_of it identifies one version
-# of one row. There are deliberately no personal-name columns (ADR-010).
+# One row per DataSF contractor contact row, appended and never edited (ADR-018, ADR-019).
+# DataSF's id is shared by several contacts on a permit; with pts_agent_id, role and data_as_of
+# it identifies one version of one row. There are deliberately no personal-name columns.
 contacts = sa.Table(
     "contacts",
     metadata,
@@ -117,7 +117,8 @@ contacts = sa.Table(
     sa.Index(None, "permit_number"),
 )
 
-# The CSLB License Master, replaced by each week's download (ADR-008).
+# The CSLB License Master, replaced by each week's download (ADR-008). Classification codes are
+# normalized, e.g. "C-6" to "C6" (ADR-021).
 contractors = sa.Table(
     "contractors",
     metadata,

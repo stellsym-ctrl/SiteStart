@@ -19,7 +19,7 @@ what was rejected.
 | [004](0004-one-hourly-job.md) | One hourly job that decides what's due, in Pacific time | Accepted |
 | [005](0005-pull-no-public-endpoints.md) | Pull from outside services; no public endpoints | Accepted |
 | [006](0006-person-approves-every-list.md) | A person approves every list before it's sent | Accepted |
-| [007](0007-append-only-city-data.md) | City data is stored append-only | Accepted |
+| [007](0007-append-only-city-data.md) | City data is stored append-only | Superseded by ADR-018 |
 | [008](0008-weekly-cslb-snapshot.md) | A weekly CSLB snapshot instead of one-by-one lookups | Accepted |
 | [009](0009-rules-then-claude-fixed-categories.md) | Rules first, then Claude, with a fixed category list | Accepted |
 | [010](0010-government-record-fields-only.md) | Sell only government-record fields about contractors | Accepted |
@@ -27,6 +27,13 @@ what was rejected.
 | [012](0012-feature-folders-one-way-imports.md) | Feature folders, one owner per table, one-way imports | Accepted |
 | [013](0013-managed-hosting-and-email.md) | Managed services for hosting and email | Accepted |
 | [014](0014-sqlalchemy-core-and-alembic.md) | SQLAlchemy Core and Alembic for database access and migrations | Proposed |
+| [015](0015-project-value-is-revised-cost.md) | A permit's project value is its revised cost | Accepted |
+| [016](0016-owner-builder-permits-excluded.md) | Owner-builder permits are excluded | Accepted |
+| [017](0017-only-issued-and-reinstated-permits.md) | Only issued and reinstated permits can become leads | Accepted |
+| [018](0018-append-only-with-primary-address-version.md) | City data is append-only; a permit's current version is its newest primary-address row | Accepted |
+| [019](0019-store-only-contractor-contacts.md) | Store only contractor contacts, without personal names | Accepted |
+| [020](0020-active-license-is-clear-and-unexpired.md) | A license is active when its CSLB status is CLEAR and it hasn't expired | Accepted |
+| [021](0021-contractor-type-general-or-specialty.md) | Contractor type is General or Specialty, from CSLB classifications | Accepted |
 
 ## Template for new decisions
 
