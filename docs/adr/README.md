@@ -1,0 +1,49 @@
+# Architecture decision records
+
+Each architecture decision record (ADR) states one decision, why it was made, what it costs, and
+what was rejected.
+
+- **Where they live:** one file per decision in this folder, named `NNNN-short-title.md`.
+- **When to write one:** before changing the stack, the data model, an outside service or the
+  organizing rules.
+- **Statuses:** Proposed → Accepted, or Rejected. An accepted ADR is never edited; a new ADR
+  replaces it, and the old one is marked "Superseded by ADR-NNN."
+
+## Index
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| [001](0001-one-python-app.md) | One Python app, not separate services | Accepted |
+| [002](0002-one-postgres-database-on-supabase.md) | One Postgres database on Supabase | Accepted |
+| [003](0003-streamlit-dashboard.md) | Streamlit for the dashboard | Accepted |
+| [004](0004-one-hourly-job.md) | One hourly job that decides what's due, in Pacific time | Accepted |
+| [005](0005-pull-no-public-endpoints.md) | Pull from outside services; no public endpoints | Accepted |
+| [006](0006-person-approves-every-list.md) | A person approves every list before it's sent | Accepted |
+| [007](0007-append-only-city-data.md) | City data is stored append-only | Accepted |
+| [008](0008-weekly-cslb-snapshot.md) | A weekly CSLB snapshot instead of one-by-one lookups | Accepted |
+| [009](0009-rules-then-claude-fixed-categories.md) | Rules first, then Claude, with a fixed category list | Accepted |
+| [010](0010-government-record-fields-only.md) | Sell only government-record fields about contractors | Accepted |
+| [011](0011-weekly-batch-of-issued-permits.md) | A weekly batch of issued permits, Sunday to Saturday | Accepted |
+| [012](0012-feature-folders-one-way-imports.md) | Feature folders, one owner per table, one-way imports | Accepted |
+| [013](0013-managed-hosting-and-email.md) | Managed services for hosting and email | Accepted |
+
+## Template for new decisions
+
+```markdown
+# ADR-NNN: [Decision in a few words]
+
+Status: Proposed | Accepted | Rejected | Superseded by ADR-NNN
+Date: YYYY-MM-DD
+
+## Context
+What problem or constraint forces a decision now.
+
+## Decision
+What we will do, stated plainly.
+
+## Consequences
+What gets easier, what gets harder, and what it costs.
+
+## Rejected alternatives
+Each option considered and why it lost.
+```
