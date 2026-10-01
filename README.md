@@ -10,13 +10,14 @@ Why each choice was made: [`docs/adr/`](docs/adr/README.md).
 
 ## Setup
 
-Requires Python 3.12.
+Requires Python 3.12, and Postgres for the database tests (for example `brew install postgresql@17`).
 
 ```sh
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
 cp .env.example .env   # then fill in values
+alembic upgrade head   # create or update the tables in DATABASE_URL
 ```
 
 ## Checks
@@ -27,6 +28,19 @@ ruff check .    # lint
 ruff format .   # format
 lint-imports    # import rules from ADR-012
 ```
+
+Database tests create a scratch database on the server in `TEST_DATABASE_URL` (default: the local
+server) and drop it afterwards. Without a server they are skipped locally; CI always runs them.
+
+## Changing the schema
+
+Edit `src/sitestart/core/models.py`, then draft a migration and read it before committing:
+
+```sh
+alembic revision --autogenerate -m "Describe the change" --rev-id 0002
+```
+
+A test fails if the models and migrations disagree. Never change the database by hand (ADR-014).
 
 ## Running
 

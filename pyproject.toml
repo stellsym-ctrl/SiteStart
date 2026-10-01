@@ -5,7 +5,15 @@ description = "Weekly contractor leads from San Francisco building permits"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 # Runtime dependencies are added as each feature is built.
-dependencies = []
+dependencies = [
+    # core: database access and migrations (ADR-014)
+    "sqlalchemy>=2.0",
+    "psycopg[binary]>=3.2",
+    "alembic>=1.16",
+    # core: config and clock
+    "python-dotenv>=1.0",
+    "tzdata",
+]
 
 [project.optional-dependencies]
 dev = [
@@ -27,6 +35,25 @@ packages = ["src/sitestart"]
 testpaths = ["tests"]
 # importlib mode lets tests/unit/<feature>/ folders share file names without __init__.py files.
 addopts = ["--import-mode=importlib", "-ra"]
+
+# --- Migrations (ADR-014) -----------------------------------------------------
+# alembic upgrade head                                  apply migrations to DATABASE_URL
+# alembic revision --autogenerate -m "..." --rev-id NNNN   draft the next migration, then edit it
+
+[tool.alembic]
+script_location = "%(here)s/migrations"
+
+[[tool.alembic.post_write_hooks]]
+name = "ruff_format"
+type = "module"
+module = "ruff"
+options = "format REVISION_SCRIPT_FILENAME"
+
+[[tool.alembic.post_write_hooks]]
+name = "ruff_fix"
+type = "module"
+module = "ruff"
+options = "check --fix REVISION_SCRIPT_FILENAME"
 
 # --- Lint and format ----------------------------------------------------------
 

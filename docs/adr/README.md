@@ -26,6 +26,7 @@ what was rejected.
 | [011](0011-weekly-batch-of-issued-permits.md) | A weekly batch of issued permits, Sunday to Saturday | Accepted |
 | [012](0012-feature-folders-one-way-imports.md) | Feature folders, one owner per table, one-way imports | Accepted |
 | [013](0013-managed-hosting-and-email.md) | Managed services for hosting and email | Accepted |
+| [014](0014-sqlalchemy-core-and-alembic.md) | SQLAlchemy Core and Alembic for database access and migrations | Proposed |
 
 ## Template for new decisions
 
