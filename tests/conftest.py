@@ -23,6 +23,16 @@ os.environ["DATABASE_URL"] = ""
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Tests marked `live` call real outside services, so they only run when RUN_LIVE=1."""
+    if os.environ.get("RUN_LIVE") == "1":
+        return
+    skip = pytest.mark.skip(reason="calls a real outside service; set RUN_LIVE=1 to run")
+    for item in items:
+        if "live" in item.keywords:
+            item.add_marker(skip)
+
+
 def alembic_config(connection: Connection) -> AlembicConfig:
     """Alembic, set to run migrations on `connection` instead of DATABASE_URL."""
     config = AlembicConfig(toml_file=str(ROOT / "pyproject.toml"))

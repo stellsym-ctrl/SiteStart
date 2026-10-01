@@ -33,6 +33,9 @@ lint-imports    # import rules from ADR-012
 Database tests create a scratch database on the server in `TEST_DATABASE_URL` (default: the local
 server) and drop it afterwards. Without a server they are skipped locally; CI always runs them.
 
+Tests that call the real DataSF and CSLB services are marked `live` and skipped by default. Run
+them with `RUN_LIVE=1 pytest -m live` (about 2 minutes, mostly the 78 MB CSLB download).
+
 ## Changing the schema
 
 Edit `src/sitestart/core/models.py`, then draft a migration and read it before committing:

@@ -1,6 +1,6 @@
 # Technical handoff
 
-Last updated: 2026-09-30, after ADR-015 to ADR-021.
+Last updated: 2026-09-30, after the DataSF, CSLB and Claude clients (A3).
 
 This page is for an engineer picking up SiteStart mid-build. It covers what exists, how to run
 it, the decisions made since the design, and what to build next. Update it when you finish a
@@ -18,7 +18,7 @@ on Monday. The system is one Python app, one Postgres database on Supabase and o
 
 | Stage | Due | State |
 | --- | --- | --- |
-| A. MVP: pipeline run by one command, lists sent by hand | Fri Oct 23 | **In progress.** Foundations done; about 14 of the planned 14–18 hours remain |
+| A. MVP: pipeline run by one command, lists sent by hand | Fri Oct 23 | **In progress.** Foundations and all three outside-service clients done; about 11.5 of the planned 14–18 hours remain |
 | B. Automated core: scheduling, checks, sending, Stripe/Tally sync, main dashboard tabs | Sun Nov 15 | Not started |
 | C. Full dashboard: replies, Leads and Replies tabs | Fri Dec 18 | Not started |
 
@@ -29,8 +29,10 @@ on Monday. The system is one Python app, one Postgres database on Supabase and o
 - Migration `0001`.
 - Tests on real Postgres, and CI.
 - ADR-014 to ADR-021.
+- `integrations/`: the DataSF, CSLB and Claude clients, tested offline. DataSF and CSLB are
+  also checked against the live services; the live Claude check needs an API key.
 
-**Not started:** `integrations/` and every program.
+**Not started:** every program.
 
 ## Read these first
 
@@ -55,7 +57,8 @@ brew install postgresql@17    # or any running Postgres; database tests need one
 
 | Check | Command |
 | --- | --- |
-| Tests (56, about half a second) | `pytest` |
+| Tests (109, about a second; live tests skipped) | `pytest` |
+| Live checks against DataSF, CSLB and Claude (about 2 minutes; Claude needs `ANTHROPIC_API_KEY`) | `RUN_LIVE=1 pytest -m live` |
 | Lint and format | `ruff check .` and `ruff format .` |
 | Import rules (ADR-012) | `lint-imports` |
 | Print the schema SQL without a database | `alembic upgrade head --sql` |
@@ -85,8 +88,12 @@ back. Without a reachable server, the database tests skip locally but fail in CI
 | `src/sitestart/core/models.py` | The 11 tables as SQLAlchemy Core `Table`s, plus the allowed status values (`LEAD_STATUSES`, `LIST_STATUSES` and so on) |
 | `src/sitestart/core/settings_store.py` | `get`, `get_all` and `save` for the settings table, which holds JSON values. Unknown setting names raise an error |
 | `migrations/` | Alembic, configured in `pyproject.toml` (there is no `alembic.ini`). `0001` creates the 11 tables |
-| `tests/conftest.py` | The `engine` fixture (per session), `conn` (rolled back after each test) and `alembic_cfg` |
+| `src/sitestart/integrations/datasf.py` | `fetch_permits_issued(first_day, last_day)`, `fetch_contractor_contacts(permit_numbers)` and `missing_columns(dataset)`. Returns `PermitRow` and `ContactRow` records whose fields match the permits and contacts tables. Pages 50,000 rows at a time; retries throttling and outages, then raises `DataSFUnavailable` |
+| `src/sitestart/integrations/cslb.py` | `download_license_master(dest)` streams the 78 MB file to disk and rejects error pages and truncated downloads; `read_licenses(path)` yields `LicenseRow` records one at a time, with classifications normalized. Errors: `CSLBUnavailable` (retry later), `CSLBFormatChanged` (needs a code change) |
+| `src/sitestart/integrations/claude.py` | `label_permit(description, categories, instruction, examples)` returns a `Label`: a category from the list or "Other", a one-line summary, a `refused` flag and token counts. Uses `claude-haiku-4-5` with a JSON schema whose category enum is the configured list plus Other, and re-checks the answer (ADR-009). The instruction, categories and examples form a cached system prompt (Haiku only caches from 4,096 tokens). Errors: `ClaudeUnavailable` (connection, 429, 5xx, 529 after the SDK's 4 retries), `ClaudeError` (anything else) |
+| `tests/conftest.py` | The `engine` fixture (per session), `conn` (rolled back after each test) and `alembic_cfg`. Skips tests marked `live` unless `RUN_LIVE=1` |
 | `tests/unit/core/` | Tests for every `core` module, including one that the models match the migrations and one that downgrading and upgrading works |
+| `tests/unit/integrations/` | Offline tests: a mock transport serves the saved samples, filtered and paged the way DataSF does, and a fake Messages API drives the real Anthropic SDK. `test_live.py` holds the opt-in live checks |
 | `tests/fixtures/` | Real DataSF permits and contacts for the week of Sep 20–26, 2026, and 211 CSLB license rows. Personal names and homeowner fields are removed |
 | Every other feature folder | Empty except for `__init__.py` |
 
@@ -104,7 +111,11 @@ These come from the design's organizing rules and ADR-014. Follow them in new co
   `ingestion` owns permits, contacts and contractors; `leads` owns leads and label_examples;
   `lists` owns lists and list_items; `customers` owns customers; `feedback` owns replies;
   `monitoring` owns runs; `core/settings_store.py` owns settings.
-- **Only `integrations/` calls outside services.**
+- **Only `integrations/` calls outside services.** Clients return typed records whose fields match
+  the table they feed (a test checks each one), take an optional `client` for tests, and raise a
+  `...Unavailable` error for problems worth retrying later.
+- **Live checks are opt-in.** Tests that call real services are marked `live` and run only with
+  `RUN_LIVE=1`; everything else runs offline.
 - **Imports point one way.** `lint-imports` enforces the table in ADR-012; for example, `lists`
   can't import `ingestion`. That's why leads keep their own copy of the contractor's name and phone.
 - **Every schema change goes through a migration.** Edit `models.py`, then run
@@ -127,6 +138,9 @@ These come from the design's organizing rules and ADR-014. Follow them in new co
 | [019](adr/0019-store-only-contractor-contacts.md) | Request and store only `role = 'contractor'` contacts and only the listed fields | `integrations/datasf.py`, `collect` |
 | [020](adr/0020-active-license-is-clear-and-unexpired.md) | Active means `PrimaryStatus = 'CLEAR'` and not past `ExpirationDate`; a license not in the file means Hold | `match` |
 | [021](adr/0021-contractor-type-general-or-specialty.md) | Classification codes normalized (`C-6` becomes `C6`); General if A, B or B2, otherwise Specialty | `collect`, `enrich` |
+
+**Claude model:** `claude-haiku-4-5`, the design's "small fast model", chosen by the founder on
+2026-09-30. No ADR, since it follows the design. About $1 a month at ~100 permits a week.
 
 **Schema choices beyond the design's key fields:**
 - **Version keys:** a permit row version is `(record_id, data_as_of)`. A contact row version is
@@ -165,7 +179,6 @@ Stage A, in order:
 
 | # | Work | Rules it follows | Est. |
 | --- | --- | --- | --- |
-| A3 | `integrations/datasf.py`: permits by week, contractor contacts in chunks, paging, retries, optional app token. `integrations/cslb.py`: stream the download, parse the CSV, normalize classifications. `integrations/claude.py`: the labelling call. Test them against the fixtures with HTTP mocked | 018, 019, 021 | 2.5 h |
 | A4 | `ingestion/repository.py`: append with conflict-skip on the version keys, replace `contractors` in one transaction, look up current versions. `ingestion/collect.py` | 018, 019 | 2 h |
 | A5 | `scripts/backfill_history.py`: 3 years, about 72,000 permit rows plus contractor contacts | 018, 019 | 1 h |
 | A6 | `leads/`: `match` (with Waiting re-checked for 4 weeks and Hold), `label_rules` and `label`, `enrich` (12-month activity, contractor type, name and phone copy, merging duplicates), and the repository | 009, 015–017, 020, 021 | 4 h |
@@ -181,10 +194,11 @@ responses need somewhere to live: a new table or field, with an ADR.
 **Needed from the founder, in the order work needs them:**
 1. A Supabase project and its Session pooler connection string, before A9.
 2. The category list and about 10 example labels, before `label` in A6.
-3. An Anthropic API key, for live labelling.
-4. The first customers' filters (ZIP codes, categories, minimum value), for A7.
-5. A decision on ADR-014, which is still Proposed.
-6. The lawyer's written sign-off required by ADR-010, before the first sale.
+3. An Anthropic API key, for live labelling and the live Claude check.
+4. Optional: a free DataSF app token (`DATASF_APP_TOKEN`), to avoid throttling.
+5. The first customers' filters (ZIP codes, categories, minimum value), for A7.
+6. A decision on ADR-014, which is still Proposed.
+7. The lawyer's written sign-off required by ADR-010, before the first sale.
 
 **Known inconsistencies:**
 - design.md line 48 still says the newest row per permit number is the current version
@@ -194,6 +208,9 @@ responses need somewhere to live: a new table or field, with an ADR.
   current index.
 
 **Risks:**
+- The CSLB download link isn't documented; it was found through CSLB's download form. If it
+  changes, `CSLBFormatChanged` or `CSLBUnavailable` says so. Fall back to downloading the file by
+  hand.
 - Stage A's estimate is at the top of its budget. The category list is the input most likely to
   hold it up.
 - Daylight saving ends Sunday Nov 1, 2026, during Stage B. Test `run_hourly` across that date with

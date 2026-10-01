@@ -7,6 +7,20 @@ Nothing has been released yet, so every change so far is under Unreleased.
 
 ### Added
 
+- **Outside-service clients (Stage A, step A3): DataSF, CSLB and Claude.**
+  - `integrations/datasf.py` fetches a date range of issued permits and the contractor contacts
+    for a set of permits (ADR-019), and checks that the columns we use still exist. It returns
+    typed records that match the permits and contacts tables, pages large results, and retries
+    throttling and outages.
+  - `integrations/cslb.py` streams the License Master download to disk, rejecting error pages and
+    truncated files, and reads it one license at a time with classifications normalized
+    (ADR-021). A full parse of all 245,421 licenses takes about 3 seconds and peaks at 54 MB.
+  - `integrations/claude.py` labels one permit with `claude-haiku-4-5`, the design's "small fast
+    model": a category from the configured list or "Other" (enforced by a JSON schema and
+    re-checked, per ADR-009) and a one-line summary. Your correction examples go in a cacheable
+    system prompt. Refusals become "Other" and are flagged, and outages raise `ClaudeUnavailable`.
+  - Offline tests against the saved samples and a fake Messages API, and opt-in live checks:
+    `RUN_LIVE=1 pytest -m live`.
 - **`docs/technical-handoff.md`:** current state, setup, conventions, decisions made during the
   build, next steps and open items, for whoever picks up the work. The README links to it.
 - **Rules for `collect`, `match` and `enrich`**, settled from the data check (ADR-015 to ADR-021):
@@ -46,6 +60,6 @@ Nothing has been released yet, so every change so far is under Unreleased.
 - `docs/data-sources.md` now lists the decisions and their ADRs instead of open questions, and its
   dry run uses the final rules: 118 leads, 10 Waiting, 2 Hold and 168 Excluded.
 - The Software design document moved from `docs/adr/design.md` to `docs/design.md`.
-- Runtime dependencies added: SQLAlchemy, psycopg, Alembic, python-dotenv and tzdata.
+- Runtime dependencies added: SQLAlchemy, psycopg, Alembic, python-dotenv, tzdata, httpx2 and the Anthropic SDK.
 - `.env.example` says to use Supabase's Session pooler connection string and adds `TEST_DATABASE_URL`.
 - The README covers Postgres for tests, running migrations and changing the schema.

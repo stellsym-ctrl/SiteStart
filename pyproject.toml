@@ -13,6 +13,10 @@ dependencies = [
     # core: config and clock
     "python-dotenv>=1.0",
     "tzdata",
+    # integrations: HTTP for DataSF and CSLB (the same client the Anthropic SDK uses)
+    "httpx2>=2.13",
+    # integrations: Claude, for labelling permits (ADR-009)
+    "anthropic>=1.11",
 ]
 
 [project.optional-dependencies]
@@ -35,6 +39,9 @@ packages = ["src/sitestart"]
 testpaths = ["tests"]
 # importlib mode lets tests/unit/<feature>/ folders share file names without __init__.py files.
 addopts = ["--import-mode=importlib", "-ra"]
+markers = [
+    "live: calls the real outside service; skipped unless RUN_LIVE=1",
+]
 
 # --- Migrations (ADR-014) -----------------------------------------------------
 # alembic upgrade head                                  apply migrations to DATABASE_URL
