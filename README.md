@@ -41,14 +41,34 @@ them with `RUN_LIVE=1 pytest -m live` (about 2 minutes, mostly the 78 MB CSLB do
 Edit `src/sitestart/core/models.py`, then draft a migration and read it before committing:
 
 ```sh
-alembic revision --autogenerate -m "Describe the change" --rev-id 0002
+alembic revision --autogenerate -m "Describe the change" --rev-id 0003   # the next free number
 ```
 
 A test fails if the models and migrations disagree. Never change the database by hand (ADR-014).
 
 ## Running
 
-Not built yet. Stage A adds one command that runs `collect` through `build_lists`.
+Run the Sunday sequence for one week against `DATABASE_URL`. Programs are added as they are built;
+today the sequence is `collect`.
+
+```sh
+python -m sitestart.scheduler.run_week                                 # the week just ended
+python -m sitestart.scheduler.run_week --week 2026-09-20 --through collect
+```
+
+Each program's run is recorded in the `runs` table. Before the first run on a new database, load
+3 years of history (about 4 minutes; safe to stop and run again):
+
+```sh
+python scripts/backfill_history.py
+```
+
+For local work, a Postgres database works in place of Supabase:
+
+```sh
+createdb sitestart_dev
+DATABASE_URL=postgresql:///sitestart_dev alembic upgrade head
+```
 
 ## Deploying
 

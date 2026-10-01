@@ -7,6 +7,21 @@ Nothing has been released yet, so every change so far is under Unreleased.
 
 ### Added
 
+- **`collect`, the backfill and the single command (Stage A, steps A4, A5 and part of A8).**
+  - ADR-022: each `collect` run pulls the batch week and the 4 weeks before it, with contractor
+    contacts, so Waiting permits and later status changes are seen.
+  - ADR-023: if CSLB fails, `collect` keeps a snapshot up to 14 days old and flags the run.
+  - `ingestion/repository.py` appends permits and contacts (skipping versions already stored),
+    bulk-replaces the CSLB table, and reads current versions for `match` and `enrich` (ADR-018).
+  - `ingestion/collect.py`, the `collect` program.
+  - `scripts/backfill_history.py` loads 3 years, a month at a time, and can be rerun. A local run
+    loaded 71,444 permit rows and 66,994 contractor contacts in 4 minutes.
+  - `python -m sitestart.scheduler.run_week` runs the Sunday sequence for one week (so far:
+    `collect`) and records each run in `runs` (`monitoring/repository.py`).
+  - `core/outcome.py`: what every program returns, row counts and flags.
+  - Migration `0002` adds `runs.flags`.
+  - `tests/fakes.py` shares saved samples and fake services across tests, and the
+    `committing_engine` fixture serves code that commits its own transactions.
 - **Outside-service clients (Stage A, step A3): DataSF, CSLB and Claude.**
   - `integrations/datasf.py` fetches a date range of issued permits and the contractor contacts
     for a set of permits (ADR-019), and checks that the columns we use still exist. It returns
@@ -55,6 +70,13 @@ Nothing has been released yet, so every change so far is under Unreleased.
 
 ### Changed
 
+- An empty or cut-off CSLB download now counts as temporary (`CSLBUnavailable`) and is retried.
+  On the morning of 2026-10-01 CSLB served an empty file, apparently while rebuilding it.
+- `docs/data-sources.md` records that the city is moving permit types (reroofing, windows and
+  siding, kitchen and bath remodels) to PermitSF, whose public data has no contractor or project
+  value, and the drop this causes in our source.
+- SQLAlchemy 2.1 is now the minimum version (for `distinct_on`), and deprecated SQLAlchemy usage
+  fails the tests.
 - ADR-007 is superseded by ADR-018. Append-only storage is unchanged; the current version of a
   permit is now its newest primary-address row.
 - `docs/data-sources.md` now lists the decisions and their ADRs instead of open questions, and its

@@ -34,6 +34,8 @@ what was rejected.
 | [019](0019-store-only-contractor-contacts.md) | Store only contractor contacts, without personal names | Accepted |
 | [020](0020-active-license-is-clear-and-unexpired.md) | A license is active when its CSLB status is CLEAR and it hasn't expired | Accepted |
 | [021](0021-contractor-type-general-or-specialty.md) | Contractor type is General or Specialty, from CSLB classifications | Accepted |
+| [022](0022-collect-refreshes-five-weeks.md) | Each collect run refreshes the batch week and the 4 weeks before it | Accepted |
+| [023](0023-cslb-fallback-to-recent-snapshot.md) | If the CSLB download fails, keep a snapshot up to 14 days old and flag the run | Accepted |
 
 ## Template for new decisions
 

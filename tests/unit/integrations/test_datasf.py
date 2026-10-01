@@ -1,54 +1,13 @@
-import json
-import re
 from dataclasses import fields
 from datetime import date, datetime
 from decimal import Decimal
-from pathlib import Path
 
 import httpx2
 import pytest
 
+from fakes import CONTACT_ROWS, PERMIT_ROWS, FakeDataSF
 from sitestart.core.models import contacts, permits
 from sitestart.integrations import datasf
-
-FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "datasf"
-PERMIT_ROWS = json.loads((FIXTURES / "permits_issued_2026-09-20_to_2026-09-26.json").read_text())
-CONTACT_ROWS = json.loads(
-    (FIXTURES / "contacts_for_permits_issued_2026-09-20_to_2026-09-26.json").read_text()
-)
-
-
-class FakeDataSF:
-    """Serves the saved samples the way DataSF would: filtered, ordered and paged."""
-
-    def __init__(self, responses=None):
-        self.requests: list[httpx2.Request] = []
-        self.responses = list(responses or [])  # canned responses or errors, used first
-
-    def __call__(self, request: httpx2.Request) -> httpx2.Response:
-        self.requests.append(request)
-        if self.responses:
-            canned = self.responses.pop(0)
-            if isinstance(canned, Exception):
-                raise canned
-            return canned
-        params = request.url.params
-        if request.url.path == f"/resource/{datasf.PERMITS}.json":
-            rows = PERMIT_ROWS
-        elif request.url.path == f"/resource/{datasf.CONTACTS}.json":
-            wanted = set(re.findall(r"'([^']+)'", params["$where"].split(" in ", 1)[1]))
-            rows = [
-                r
-                for r in CONTACT_ROWS
-                if r["permit_number"] in wanted and r["role"] == "contractor"
-            ]
-        else:
-            return httpx2.Response(404)
-        offset, limit = int(params["$offset"]), int(params["$limit"])
-        return httpx2.Response(200, json=rows[offset : offset + limit])
-
-    def params(self, index: int = 0):
-        return self.requests[index].url.params
 
 
 @pytest.fixture

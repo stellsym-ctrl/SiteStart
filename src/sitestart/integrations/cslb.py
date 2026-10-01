@@ -113,7 +113,7 @@ def _download(http: httpx2.Client, dest: Path) -> None:
             if response.status_code >= 400:
                 raise CSLBError(f"CSLB rejected the download: {response.status_code}")
             content_type = response.headers.get("content-type", "")
-            if "csv" not in content_type:
+            if content_type and "csv" not in content_type:
                 raise CSLBFormatChanged(f"Expected a CSV download, got {content_type!r}")
             size = 0
             with dest.open("wb") as file:
@@ -122,8 +122,11 @@ def _download(http: httpx2.Client, dest: Path) -> None:
                     size += len(chunk)
     except httpx2.TransportError as error:
         raise CSLBUnavailable(f"Could not download the License Master ({error})") from error
+    # While CSLB rebuilds the file it answers 200 with an empty body (seen 2026-10-01 7 a.m.).
+    if size == 0:
+        raise CSLBUnavailable("CSLB served an empty License Master; it may be rebuilding it")
     if size < MIN_DOWNLOAD_BYTES:
-        raise CSLBFormatChanged(f"License Master is only {size:,} bytes; expected about 78 MB")
+        raise CSLBUnavailable(f"Download stopped at {size:,} bytes; expected about 78 MB")
 
 
 def _license(row: dict[str, Any]) -> LicenseRow:

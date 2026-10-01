@@ -1,6 +1,6 @@
 # Technical handoff
 
-Last updated: 2026-09-30, after the DataSF, CSLB and Claude clients (A3).
+Last updated: 2026-10-01, after `collect`, the backfill and the first version of the single command (A4, A5, part of A8).
 
 This page is for an engineer picking up SiteStart mid-build. It covers what exists, how to run
 it, the decisions made since the design, and what to build next. Update it when you finish a
@@ -18,7 +18,7 @@ on Monday. The system is one Python app, one Postgres database on Supabase and o
 
 | Stage | Due | State |
 | --- | --- | --- |
-| A. MVP: pipeline run by one command, lists sent by hand | Fri Oct 23 | **In progress.** Foundations and all three outside-service clients done; about 11.5 of the planned 14–18 hours remain |
+| A. MVP: pipeline run by one command, lists sent by hand | Fri Oct 23 | **In progress.** Foundations, outside-service clients, `collect` and the backfill done; about 8 of the planned 14–18 hours remain |
 | B. Automated core: scheduling, checks, sending, Stripe/Tally sync, main dashboard tabs | Sun Nov 15 | Not started |
 | C. Full dashboard: replies, Leads and Replies tabs | Fri Dec 18 | Not started |
 
@@ -31,8 +31,12 @@ on Monday. The system is one Python app, one Postgres database on Supabase and o
 - ADR-014 to ADR-021.
 - `integrations/`: the DataSF, CSLB and Claude clients, tested offline. DataSF and CSLB are
   also checked against the live services; the live Claude check needs an API key.
+- `collect` (A4), the 3-year backfill (A5), and the single command `run_week` with run logging
+  (the first part of A8). A real backfill ran locally: 71,444 permit rows and 66,994 contractor
+  contacts in 4 minutes. A real `collect` stored the week but couldn't download CSLB, which was
+  serving an empty file that morning (see Open items).
 
-**Not started:** every program.
+**Not started:** `match`, `label`, `enrich`, `build_lists` and the lists export.
 
 ## Read these first
 
@@ -57,12 +61,14 @@ brew install postgresql@17    # or any running Postgres; database tests need one
 
 | Check | Command |
 | --- | --- |
-| Tests (109, about a second; live tests skipped) | `pytest` |
+| Tests (150, about 7 seconds; live tests skipped) | `pytest` |
 | Live checks against DataSF, CSLB and Claude (about 2 minutes; Claude needs `ANTHROPIC_API_KEY`) | `RUN_LIVE=1 pytest -m live` |
 | Lint and format | `ruff check .` and `ruff format .` |
 | Import rules (ADR-012) | `lint-imports` |
 | Print the schema SQL without a database | `alembic upgrade head --sql` |
 | Apply migrations to `DATABASE_URL` | `alembic upgrade head` |
+| Run the Sunday sequence for a week | `python -m sitestart.scheduler.run_week --week 2026-09-20` |
+| Load 3 years of history (about 4 minutes, rerunnable) | `python scripts/backfill_history.py` |
 
 Database tests create a scratch database on the server named in `TEST_DATABASE_URL` (default: the
 local server), migrate it and drop it afterwards. Each test runs in a transaction that is rolled
@@ -75,7 +81,7 @@ back. Without a reachable server, the database tests skip locally but fail in CI
 | Code | GitHub `stellsym-ctrl/SiteStart` (private), branch `main` | Pushes use HTTPS through the `gh` CLI login. The local SSH key isn't registered with this account |
 | CI | GitHub Actions, `.github/workflows/ci.yml` | Runs ruff, lint-imports and pytest against a Postgres 17 service on every push and pull request |
 | Database | Supabase | **Not created yet.** Use the Session pooler connection string as `DATABASE_URL` |
-| Local Postgres | Homebrew `postgresql@14` on the founder's Mac | Supabase runs 15 or later and CI runs 17; nothing used so far differs between them |
+| Local Postgres | Homebrew `postgresql@14` on the founder's Mac | Supabase runs 15 or later and CI runs 17; nothing used so far differs between them. A local `sitestart_dev` database holds the 3-year backfill; use `DATABASE_URL=postgresql:///sitestart_dev` |
 | Secrets | `.env` locally, Render's Environment tab in production | `.env.example` lists every variable, and a test keeps it in step with `core/config.py` |
 
 ## What's built
@@ -91,19 +97,31 @@ back. Without a reachable server, the database tests skip locally but fail in CI
 | `src/sitestart/integrations/datasf.py` | `fetch_permits_issued(first_day, last_day)`, `fetch_contractor_contacts(permit_numbers)` and `missing_columns(dataset)`. Returns `PermitRow` and `ContactRow` records whose fields match the permits and contacts tables. Pages 50,000 rows at a time; retries throttling and outages, then raises `DataSFUnavailable` |
 | `src/sitestart/integrations/cslb.py` | `download_license_master(dest)` streams the 78 MB file to disk and rejects error pages and truncated downloads; `read_licenses(path)` yields `LicenseRow` records one at a time, with classifications normalized. Errors: `CSLBUnavailable` (retry later), `CSLBFormatChanged` (needs a code change) |
 | `src/sitestart/integrations/claude.py` | `label_permit(description, categories, instruction, examples)` returns a `Label`: a category from the list or "Other", a one-line summary, a `refused` flag and token counts. Uses `claude-haiku-4-5` with a JSON schema whose category enum is the configured list plus Other, and re-checks the answer (ADR-009). The instruction, categories and examples form a cached system prompt (Haiku only caches from 4,096 tokens). Errors: `ClaudeUnavailable` (connection, 429, 5xx, 529 after the SDK's 4 retries), `ClaudeError` (anything else) |
-| `tests/conftest.py` | The `engine` fixture (per session), `conn` (rolled back after each test) and `alembic_cfg`. Skips tests marked `live` unless `RUN_LIVE=1` |
+| `src/sitestart/core/outcome.py` | `Outcome`: what a program returns (row counts, plus flags that turn the run amber). Status is OK or Flagged |
+| `src/sitestart/ingestion/repository.py` | Writes: `add_permits` and `add_contacts` append and skip versions already stored, returning how many were new; `replace_contractors` empties the table and bulk-loads (COPY) in the caller's transaction. Reads (ADR-018): `current_permits_issued`, `current_permits`, `current_contractor_contacts`, `licenses`, `contractors_list_date` |
+| `src/sitestart/ingestion/collect.py` | Program `collect`: `run(week)` checks DataSF's columns, pulls the batch week and the 4 weeks before it with their contractor contacts (ADR-022), stores them, then replaces the CSLB snapshot, keeping one up to 14 days old and flagging the run if CSLB fails (ADR-023) |
+| `src/sitestart/ingestion/backfill.py` and `scripts/backfill_history.py` | History, a month at a time, each month committed separately so a stopped backfill can be rerun |
+| `src/sitestart/monitoring/repository.py` | `start_run`, `finish_run`, `fail_run` for the runs table |
+| `src/sitestart/scheduler/run_week.py` | The single command. Runs the programs in `PROGRAMS` in order for one week, records each run, stops at the first failure. `run_hourly` will reuse `run_week()` in Stage B |
+| `migrations/versions/0002_*` | Adds `runs.flags` |
+| `tests/fakes.py` | Shared saved samples and fake DataSF and CSLB services, imported as `from fakes import ...` |
+| `tests/conftest.py` | The `engine` fixture (per session), `conn` (rolled back after each test), `committing_engine` (for code that commits its own transactions; empties every table afterwards) and `alembic_cfg`. Skips tests marked `live` unless `RUN_LIVE=1` |
 | `tests/unit/core/` | Tests for every `core` module, including one that the models match the migrations and one that downgrading and upgrading works |
 | `tests/unit/integrations/` | Offline tests: a mock transport serves the saved samples, filtered and paged the way DataSF does, and a fake Messages API drives the real Anthropic SDK. `test_live.py` holds the opt-in live checks |
 | `tests/fixtures/` | Real DataSF permits and contacts for the week of Sep 20–26, 2026, and 211 CSLB license rows. Personal names and homeowner fields are removed |
-| Every other feature folder | Empty except for `__init__.py` |
+| `leads/`, `lists/`, `feedback/`, `customers/`, `dashboard/` | Empty except for `__init__.py` |
 
 ## Conventions
 
 These come from the design's organizing rules and ADR-014. Follow them in new code.
 
 - **One program, one file, one `run()`.** `run_hourly.py` only decides what's due.
-- **Programs take `now`.** Anything that depends on the time takes a `now: datetime` argument,
-  so tests can fix the time and daylight saving changes can be tested.
+- **Weekly programs take `week`.** `run(week, *, engine=None, ...)` returns an `Outcome`. The
+  scheduler works the week out from the time; anything that depends on the time of day takes a
+  `now` or `today` argument so tests can fix it.
+- **The scheduler records runs.** Programs never write to `runs` themselves: `ingestion` and others
+  may not import `monitoring` (ADR-012), so `run_week` records each program's start, outcome or
+  failure.
 - **Repositories take a connection.** Every `repository.py` function's first argument is a
   `Connection`. A program opens one `transaction()` per unit of work and passes the connection
   down. No repository opens its own transaction.
@@ -138,6 +156,8 @@ These come from the design's organizing rules and ADR-014. Follow them in new co
 | [019](adr/0019-store-only-contractor-contacts.md) | Request and store only `role = 'contractor'` contacts and only the listed fields | `integrations/datasf.py`, `collect` |
 | [020](adr/0020-active-license-is-clear-and-unexpired.md) | Active means `PrimaryStatus = 'CLEAR'` and not past `ExpirationDate`; a license not in the file means Hold | `match` |
 | [021](adr/0021-contractor-type-general-or-specialty.md) | Classification codes normalized (`C-6` becomes `C6`); General if A, B or B2, otherwise Specialty | `collect`, `enrich` |
+| [022](adr/0022-collect-refreshes-five-weeks.md) | `collect` pulls the batch week and the 4 weeks before it, with contacts, so Waiting permits and later status changes are seen | `collect` |
+| [023](adr/0023-cslb-fallback-to-recent-snapshot.md) | If CSLB fails, keep a snapshot up to 14 days old and flag the run; older or none fails the run | `collect` |
 
 **Claude model:** `claude-haiku-4-5`, the design's "small fast model", chosen by the founder on
 2026-09-30. No ADR, since it follows the design. About $1 a month at ~100 permits a week.
@@ -154,7 +174,8 @@ These come from the design's organizing rules and ADR-014. Follow them in new co
 - **`customers.stripe_status`:** the raw Stripe status. "Card failed" means `past_due`.
 - **`replies.gmail_message_id`** (unique) and **`from_address`:** so replies are read once, and
   unmatched ones can be shown.
-- **`runs`:** a `week` column, and statuses `Running`, `OK`, `Flagged` and `Failed`.
+- **`runs`:** a `week` column, a `flags` column (migration 0002), and statuses `Running`, `OK`,
+  `Flagged` and `Failed`.
 
 ## Data sources at a glance
 
@@ -179,11 +200,9 @@ Stage A, in order:
 
 | # | Work | Rules it follows | Est. |
 | --- | --- | --- | --- |
-| A4 | `ingestion/repository.py`: append with conflict-skip on the version keys, replace `contractors` in one transaction, look up current versions. `ingestion/collect.py` | 018, 019 | 2 h |
-| A5 | `scripts/backfill_history.py`: 3 years, about 72,000 permit rows plus contractor contacts | 018, 019 | 1 h |
-| A6 | `leads/`: `match` (with Waiting re-checked for 4 weeks and Hold), `label_rules` and `label`, `enrich` (12-month activity, contractor type, name and phone copy, merging duplicates), and the repository | 009, 015–017, 020, 021 | 4 h |
+| A6 | `leads/`: `match` (with Waiting re-checked for 4 weeks and Hold), `label_rules` and `label`, `enrich` (12-month activity, contractor type, name and phone copy, merging duplicates), and the repository. Reads come from `ingestion.repository`; the 12-month activity count is a new query there | 009, 015–017, 020, 021 | 4 h |
 | A7 | `lists/`: `build_lists`, `export` (Excel, CSV, email table), the repository. `customers/repository.py` and a CSV customer loader. A way to mark lists sent after sending by hand, so the "already sent" filter works | – | 2.5 h |
-| A8 | `monitoring/repository.py` (the runs log) and the single command that runs `collect` through `build_lists` for a week. Put it in `scheduler/` so `run_hourly` reuses it in Stage B | 004 | 1 h |
+| A8 (rest) | Add each new program to `PROGRAMS` in `scheduler/run_week.py`, plus a way to mark lists sent | 004 | 30 min |
 | A9 | `tests/integration/`: the full pipeline on the fixtures, then a first live run on Supabase | – | 1 h |
 
 Stage B and C items are listed in design.md under "Build order". Before Stage B, unmatched Tally
@@ -192,13 +211,18 @@ responses need somewhere to live: a new table or field, with an ADR.
 ## Open items
 
 **Needed from the founder, in the order work needs them:**
-1. A Supabase project and its Session pooler connection string, before A9.
-2. The category list and about 10 example labels, before `label` in A6.
-3. An Anthropic API key, for live labelling and the live Claude check.
-4. Optional: a free DataSF app token (`DATASF_APP_TOKEN`), to avoid throttling.
-5. The first customers' filters (ZIP codes, categories, minimum value), for A7.
-6. A decision on ADR-014, which is still Proposed.
-7. The lawyer's written sign-off required by ADR-010, before the first sale.
+1. **A response to PermitSF** (see Risks). Permit types are moving to a city system whose public
+   data has no contractor or project value, and reroofing is already gone from our source.
+   Options: ask DataSF or DBI whether contractor and valuation fields are planned for the
+   PermitSF dataset; accept a narrower product built on what stays in DBI; or look into other
+   sources. This doesn't block Stage A.
+2. A Supabase project and its Session pooler connection string, before A9.
+3. The category list and about 10 example labels, before `label` in A6.
+4. An Anthropic API key, for live labelling and the live Claude check.
+5. Optional: a free DataSF app token (`DATASF_APP_TOKEN`), to avoid throttling.
+6. The first customers' filters (ZIP codes, categories, minimum value), for A7.
+7. A decision on ADR-014, which is still Proposed.
+8. The lawyer's written sign-off required by ADR-010, before the first sale.
 
 **Known inconsistencies:**
 - design.md line 48 still says the newest row per permit number is the current version
@@ -208,6 +232,16 @@ responses need somewhere to live: a new table or field, with an ADR.
   current index.
 
 **Risks:**
+- **Lead supply is moving to PermitSF.** Since February 2026 the city has moved permit types to a
+  new OpenGov system whose dataset (`tyz3-vt28`) has no contractor, license, description or value.
+  Reroofing moved in July 2026 (from about 300 permits a month in our source to 4), windows and
+  siding in March, kitchen and bath remodels in September. Monthly permits in our source fell from
+  about 2,000 to 1,363 in August 2026. Details and numbers: data-sources.md, "PermitSF".
+- **CSLB served an empty file on the morning of 2026-10-01**, apparently while rebuilding it. A
+  background check recorded when it came back (see data-sources.md). If the gap regularly covers
+  Sunday 5 a.m., move the CSLB download to another hour in Stage B; meanwhile ADR-023's fallback
+  covers one missed week. The first `collect` on a new database needs CSLB to be up, since there
+  is no snapshot to fall back on.
 - The CSLB download link isn't documented; it was found through CSLB's download form. If it
   changes, `CSLBFormatChanged` or `CSLBUnavailable` says so. Fall back to downloading the file by
   hand.

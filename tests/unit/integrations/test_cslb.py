@@ -164,7 +164,18 @@ def test_an_html_page_instead_of_the_file_is_rejected(tmp_path, no_sleep):
     assert len(requests) == 1  # a changed format is not retried
 
 
-def test_a_truncated_download_is_rejected(tmp_path, no_sleep):
-    http, _ = client_with(csv_response(b"LicenseNo,BusinessName\n"))
-    with pytest.raises(cslb.CSLBFormatChanged, match="expected about 78 MB"):
+def test_a_truncated_download_is_retried_then_reported(tmp_path, no_sleep):
+    short = b"LicenseNo,BusinessName\n"
+    http, requests = client_with(*[csv_response(short)] * 3)
+    with pytest.raises(cslb.CSLBUnavailable, match="expected about 78 MB"):
         cslb.download_license_master(tmp_path / "master.csv", http)
+    assert len(requests) == 3
+
+
+def test_an_empty_answer_while_cslb_rebuilds_the_file_is_retried(tmp_path, no_sleep):
+    empty = httpx2.Response(200, content=b"")  # what CSLB served on 2026-10-01 around 7 a.m.
+    http, requests = client_with(empty, empty, empty)
+    with pytest.raises(cslb.CSLBUnavailable, match="empty"):
+        cslb.download_license_master(tmp_path / "master.csv", http)
+    assert len(requests) == 3
+    assert no_sleep == [10, 60]

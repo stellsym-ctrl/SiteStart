@@ -28,6 +28,11 @@ are in `tests/fixtures/`.
   row. `reroof = 'Y'` marks re-roofing. `permit_type_definition` is "otc alterations permit" for
   92% of rows, so `description` is the only real signal for categories.
 - **Volume:** 238–333 permits issued per week over the last 8 weeks. The low week was Labor Day.
+  Monthly volume fell from about 2,000 in 2025 to 1,363 in August 2026, mostly because permit
+  types are moving to PermitSF (see below).
+- **Timing:** permits are issued Monday to Friday only (2 of about 3,900 in 12 weeks were on a
+  weekend). DataSF loads each night around 10:30 p.m. Pacific, so the Sunday 5 a.m. run sees the
+  whole week.
 
 ## DataSF: Building Permits Contacts
 
@@ -65,6 +70,37 @@ are in `tests/fixtures/`.
   inconsistently (`C-6` and `C33` both appear), so they need normalizing before comparison.
 - **Join:** 171 of the 172 numeric licenses from last week were in the file, all with a phone.
   The one miss was `000092`, which looks like a placeholder.
+
+## PermitSF: permit types moving out of our source
+
+San Francisco is moving permit types from DBI's system, which feeds the Building Permits
+dataset above, to a new OpenGov system called PermitSF. PermitSF has its own dataset,
+`tyz3-vt28` (created February 2026), which has **no contractor, license, description or
+project-value fields**, only the record type, dates, address and a link to the record's page.
+No PermitSF contacts dataset exists as of 2026-10-01.
+
+| Type in PermitSF | Since | Per month | Effect on the Building Permits dataset |
+| --- | --- | --- | --- |
+| Doors, siding, windows | Mar 2026 | about 200 | Window and siding permits halved, from about 330 to 150 a month |
+| Reroofing | Jul 2026 | about 360 | Reroof permits fell from about 300 to 4 a month |
+| Kitchen or bath remodeling | Sep 2026 | 88 in its first month | Kitchen and bath permits began to fall in September |
+| Electrical, plumbing and mechanical | Sep 2026 | about 630 each | Not in Building Permits anyway |
+| Fire alarm, fire sprinkler, signs | Feb–Jul 2026 | 20–160 | Small |
+
+Of the 4,833 permits worth $25,000 or more issued July–December 2025, 8% were reroofs, which are
+now effectively gone from our source, and 38% mention a kitchen or bath. Only standalone kitchen
+and bath remodels appear to be moving, so the true share at risk is lower but likely large. If
+more types move, lead supply shrinks, and those permits can't be matched to contractors from
+the published data. This is a product risk for the founder; see the handoff doc's Open items.
+
+## CSLB: when the file is unavailable
+
+On 2026-10-01 from at least 6:54 a.m. Pacific, the download answered `200 OK` with an empty
+body and the portal showed "Updated as of" with no date, apparently while CSLB rebuilt the file.
+It downloaded normally the evening before. The client treats an empty or short download as
+temporary (`CSLBUnavailable`) and retries; `collect` then keeps a snapshot up to 14 days old
+(ADR-023). If the gap regularly covers Sunday 5 a.m., the CSLB download should move to a
+different hour in Stage B.
 
 ## Last week through the `match` rules
 

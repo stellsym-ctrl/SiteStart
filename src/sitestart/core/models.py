@@ -262,6 +262,7 @@ runs = sa.Table(
     sa.Column("status", sa.Text, nullable=False, server_default="Running"),
     sa.Column("row_counts", JSONB, nullable=False, server_default=sa.text("'{}'::jsonb")),
     sa.Column("error", sa.Text),
+    _text_array("flags"),  # why a run finished Flagged
     _one_of("status", RUN_STATUSES),
     sa.Index(None, "program", "started_at"),
 )

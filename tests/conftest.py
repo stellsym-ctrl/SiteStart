@@ -16,6 +16,7 @@ from alembic.config import Config as AlembicConfig
 from sqlalchemy.engine import Connection, Engine, make_url
 
 from sitestart.core.database import make_engine, normalize_url
+from sitestart.core.models import metadata
 
 # Tests must never reach the real database. An empty value also stops .env from supplying one.
 os.environ["DATABASE_URL"] = ""
@@ -73,6 +74,18 @@ def conn(engine: Engine) -> Iterator[Connection]:
         transaction = connection.begin()
         yield connection
         transaction.rollback()
+
+
+@pytest.fixture
+def committing_engine(engine: Engine) -> Iterator[Engine]:
+    """For code that opens and commits its own transactions, such as programs.
+
+    Every table is emptied afterwards, so the next test starts clean.
+    """
+    yield engine
+    tables = ", ".join(metadata.tables)
+    with engine.begin() as conn:
+        conn.execute(sa.text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
 
 
 @pytest.fixture

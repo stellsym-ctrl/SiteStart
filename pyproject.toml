@@ -7,7 +7,7 @@ requires-python = ">=3.12,<3.13"
 # Runtime dependencies are added as each feature is built.
 dependencies = [
     # core: database access and migrations (ADR-014)
-    "sqlalchemy>=2.0",
+    "sqlalchemy>=2.1",
     "psycopg[binary]>=3.2",
     "alembic>=1.16",
     # core: config and clock
@@ -39,6 +39,10 @@ packages = ["src/sitestart"]
 testpaths = ["tests"]
 # importlib mode lets tests/unit/<feature>/ folders share file names without __init__.py files.
 addopts = ["--import-mode=importlib", "-ra"]
+# tests/ is importable so shared fakes and samples live in one place (tests/fakes.py).
+pythonpath = ["tests"]
+# Deprecated SQLAlchemy usage fails the tests, so it is fixed before an upgrade breaks it.
+filterwarnings = ["error::sqlalchemy.exc.SADeprecationWarning"]
 markers = [
     "live: calls the real outside service; skipped unless RUN_LIVE=1",
 ]
