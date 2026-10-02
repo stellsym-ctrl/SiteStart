@@ -48,8 +48,8 @@ A test fails if the models and migrations disagree. Never change the database by
 
 ## Running
 
-Run the Sunday sequence for one week against `DATABASE_URL`. Programs are added as they are built;
-today the sequence is `collect`.
+Run the Sunday sequence for one week against `DATABASE_URL`: `collect`, `match`, `enrich`,
+`label`, `build_lists`. Each customer's Excel, CSV and email-table files go to `output/<week>/`.
 
 ```sh
 python -m sitestart.scheduler.run_week                                 # the week just ended
@@ -61,6 +61,20 @@ Each program's run is recorded in the `runs` table. Before the first run on a ne
 
 ```sh
 python scripts/backfill_history.py
+```
+
+Load customers from a CSV (format: `src/sitestart/customers/csv_import.py`; made-up example:
+`tests/fixtures/customers/example_customers.csv`). Keep the real file outside the repository;
+`customers*.csv` at the top level is ignored by git.
+
+```sh
+python scripts/load_customers.py path/to/customers.csv
+```
+
+After emailing a week's files by hand, mark the lists sent so those leads never repeat:
+
+```sh
+python -m sitestart.scheduler.mark_sent --week 2026-09-20 [--customer orders@example.com]
 ```
 
 For local work, a Postgres database works in place of Supabase:

@@ -104,6 +104,7 @@ def enrichment(
         contractor_phone=record.phone if record else None,
         contractor_type=contractor_type(record.classifications) if record else None,
         activity=activity.get(lead.license_number, 0) if lead.license_number else None,
+        issued_date=permit.issued_date.date() if permit and permit.issued_date else None,
     )
 
 

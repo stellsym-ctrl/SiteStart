@@ -87,6 +87,7 @@ class Enrichment:
     contractor_phone: str | None
     contractor_type: str | None
     activity: int | None
+    issued_date: date | None = None
 
 
 def week_leads(conn: Connection, week: date) -> list[sa.Row]:
@@ -191,3 +192,11 @@ def save_labels(conn: Connection, labellings: Iterable[Labelling]) -> int:
 def label_examples(conn: Connection) -> list[sa.Row]:
     """Your label corrections, oldest first, shown to Claude as examples."""
     return list(conn.execute(sa.select(label_examples_table).order_by(label_examples_table.c.id)))
+
+
+# --- for lists -------------------------------------------------------------------------------
+
+
+def leads_by_id(conn: Connection, ids: Sequence[int]) -> dict[int, sa.Row]:
+    """Leads by their id, for building and exporting lists."""
+    return {row.id: row for row in conn.execute(sa.select(leads).where(leads.c.id.in_(list(ids))))}

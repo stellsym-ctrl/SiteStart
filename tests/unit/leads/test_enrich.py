@@ -50,6 +50,7 @@ def test_duplicates_merge_and_every_lead_is_filled_in(matched_week):
         assert lead.contractor_name and lead.contractor_phone
         assert lead.contractor_type in {"General", "Specialty"}
         assert lead.activity >= 1  # the lead itself counts
+        assert lead.issued_date is not None
 
 
 def test_a_merged_group_sums_its_value_and_lists_its_permits(matched_week):

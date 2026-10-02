@@ -153,6 +153,7 @@ leads = sa.Table(
     sa.Column("reason", sa.Text),
     sa.Column("license_number", sa.Text),
     sa.Column("value", sa.Numeric(14, 2)),
+    sa.Column("issued_date", sa.Date),  # copied by enrich; lists may not read permits
     sa.Column("category", sa.Text),
     sa.Column("summary", sa.Text),
     sa.Column("label_source", sa.Text),

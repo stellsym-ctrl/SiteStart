@@ -1,6 +1,6 @@
 # Technical handoff
 
-Last updated: 2026-10-02, after `enrich`, `label`, the draft category list and ADR-027 and ADR-028 (A6 done).
+Last updated: 2026-10-02, after customers, `build_lists`, the export and `mark_sent` (A7 and A8 done).
 
 This page is for an engineer picking up SiteStart mid-build. It covers what exists, how to run
 it, the decisions made since the design, and what to build next. Update it when you finish a
@@ -18,7 +18,7 @@ on Monday. The system is one Python app, one Postgres database on Supabase and o
 
 | Stage | Due | State |
 | --- | --- | --- |
-| A. MVP: pipeline run by one command, lists sent by hand | Fri Oct 23 | **In progress.** Everything up to `label` is done; about 4.5 of the planned 14–18 hours remain (A7, the rest of A8, A9) |
+| A. MVP: pipeline run by one command, lists sent by hand | Fri Oct 23 | **In progress.** The whole pipeline runs by one command and writes customers' files; only A9 remains (a full-pipeline test, then the first live run) |
 | B. Automated core: scheduling, checks, sending, Stripe/Tally sync, main dashboard tabs | Sun Nov 15 | Not started |
 | C. Full dashboard: replies, Leads and Replies tabs | Fri Dec 18 | Not started |
 
@@ -46,7 +46,11 @@ on Monday. The system is one Python app, one Postgres database on Supabase and o
 - A draft category list for the founder to edit (`docs/categories.md`), and 198 hand-labelled
   permits (`tests/fixtures/labels/reference_set.csv`) that the keyword rules are tested against.
 
-**Not started:** `build_lists`, the lists export and customers.
+- Customers, `build_lists`, the export and `mark_sent` (A7, rest of A8). With three made-up
+  customers, the week of Sep 20–26 gives lists of 25, 7 and 6 leads, written as Excel, CSV and
+  an email table to `output/2026-09-20/`.
+
+**Not started:** A9 (`tests/integration/`) and the first live run.
 
 ## Read these first
 
@@ -71,7 +75,9 @@ brew install postgresql@17    # or any running Postgres; database tests need one
 
 | Check | Command |
 | --- | --- |
-| Tests (255, about 14 seconds; live tests skipped) | `pytest` |
+| Tests (294, about 18 seconds; live tests skipped) | `pytest` |
+| Load customers from a CSV | `python scripts/load_customers.py customers.csv` |
+| Mark a week's lists sent after emailing them | `python -m sitestart.scheduler.mark_sent --week 2026-09-20` |
 | Live checks against DataSF, CSLB and Claude (about 2 minutes; Claude needs `ANTHROPIC_API_KEY`) | `RUN_LIVE=1 pytest -m live` |
 | Lint and format | `ruff check .` and `ruff format .` |
 | Import rules (ADR-012) | `lint-imports` |
@@ -116,15 +122,20 @@ back. Without a reachable server, the database tests skip locally but fail in CI
 | `src/sitestart/leads/enrich.py` | Program `enrich`: fills in each of the week's Leads (`format_address`, `contractor_type`, 52-week activity from `ingestion.repository.contractor_activity`) and merges duplicates (`street_key`, `plan_merges`; ADR-025, ADR-026). Prints each merge |
 | `src/sitestart/leads/label_rules.py` | The keyword rules: ordered, first match wins, each with optional `unless` (holds back mixed jobs) and `within` (keyword must appear early). "Other" is always allowed. Tested against the reference set: at least 95% right, at least 60% labelled |
 | `src/sitestart/leads/label.py` | Program `label`: rules decide the category where they match, Claude writes every summary and decides the rest (ADR-028). Claude unavailable or no key: rule categories kept, summaries wait, run flagged. Refusals get an empty summary so they aren't retried |
+| `src/sitestart/customers/repository.py` and `csv_import.py` | `CustomerRecord`, `save_customer` (adds or updates by first email), `customer_by_email`, `customers_receiving_lists` (Trial and Active), `customers_by_id`; `read_customers` reads and checks the CSV, naming the row of any problem. Stripe and Tally sync replace the CSV in Stage B |
+| `src/sitestart/lists/repository.py` | `save_draft` (creates or rebuilds a Draft; leaves later statuses alone), `sent_lead_ids`, `week_lists`, `list_lead_ids`, `mark_sent` |
+| `src/sitestart/lists/build_lists.py` | Program `build_lists`: `wanted()` applies a customer's filters (blank means no filter; their minimum can only raise the default), `choose()` drops sent leads, sorts by value then activity, keeps 25. Writes files in Stage A and notes small lists and unlabelled leads |
+| `src/sitestart/lists/export.py` | The 14 columns customers receive (government-record fields only, ADR-010), `contractor_name()` casing, Excel with dollar format and links to the city's permit page, CSV, and the HTML email table (top 10) |
+| `src/sitestart/scheduler/mark_sent.py` | Marks a week's lists Sent, for all customers or one by email |
 | `src/sitestart/monitoring/repository.py` | `start_run`, `finish_run`, `fail_run` for the runs table |
 | `src/sitestart/scheduler/run_week.py` | The single command. Runs the programs in `PROGRAMS` in order for one week, records each run, stops at the first failure. `run_hourly` will reuse `run_week()` in Stage B |
-| `migrations/versions/0002_*` | Adds `runs.flags` |
+| `migrations/versions/0002_*`, `0003_*` | Add `runs.flags`, and `leads.issued_date` (copied by `enrich`, because `lists` may not read permits) |
 | `tests/fakes.py` | Shared saved samples and fake DataSF, CSLB and Claude services, imported as `from fakes import ...` |
 | `tests/conftest.py` | The `engine` fixture (per session), `conn` (rolled back after each test), `committing_engine` (for code that commits its own transactions; empties every table afterwards) and `alembic_cfg`. Skips tests marked `live` unless `RUN_LIVE=1` |
 | `tests/unit/core/` | Tests for every `core` module, including one that the models match the migrations and one that downgrading and upgrading works |
 | `tests/unit/integrations/` | Offline tests: a mock transport serves the saved samples, filtered and paged the way DataSF does, and a fake Messages API drives the real Anthropic SDK. `test_live.py` holds the opt-in live checks |
 | `tests/fixtures/` | Real DataSF permits and contacts for the week of Sep 20–26, 2026, and 212 CSLB license rows (including Swinerton's license 92, which the week's contacts write as `000092`). Personal names and homeowner fields are removed |
-| `lists/`, `feedback/`, `customers/`, `dashboard/` | Empty except for `__init__.py` |
+| `feedback/`, `dashboard/` | Empty except for `__init__.py` |
 
 ## Conventions
 
@@ -199,6 +210,13 @@ These come from the design's organizing rules and ADR-014. Follow them in new co
 - The keyword rules were tuned on the reference set. On 50 unseen permits they were 89% right
   before three fixes, so their true accuracy is somewhat below the 100% the test now shows.
 
+**Lists and export details (implementation, no ADR):**
+- Only the batch week's Leads go into its lists. A list past Draft is never rebuilt.
+- Contractor names are tidied from CSLB's capitals by a heuristic: two-letter words and LLC-style
+  abbreviations stay in capitals. Some acronyms still come out wrong ("Wci-GC Inc").
+- Each lead links to its city permit page:
+  `https://dbiweb02.sfgov.org/dbipts/default.aspx?page=Permit&PermitNumber=<number>`.
+
 **Claude model:** `claude-haiku-4-5`, the design's "small fast model", chosen by the founder on
 2026-09-30. No ADR, since it follows the design. About $1 a month at ~100 permits a week.
 
@@ -240,8 +258,6 @@ Stage A, in order:
 
 | # | Work | Rules it follows | Est. |
 | --- | --- | --- | --- |
-| A7 | `lists/`: `build_lists`, `export` (Excel, CSV, email table), the repository. `customers/repository.py` and a CSV customer loader. A way to mark lists sent after sending by hand, so the "already sent" filter works | – | 2.5 h |
-| A8 (rest) | Add each new program to `PROGRAMS` in `scheduler/run_week.py`, plus a way to mark lists sent | 004 | 30 min |
 | A9 | `tests/integration/`: the full pipeline on the fixtures, then a first live run on Supabase | – | 1 h |
 
 Stage B and C items are listed in design.md under "Build order". Before Stage B, unmatched Tally

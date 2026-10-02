@@ -7,6 +7,16 @@ Nothing has been released yet, so every change so far is under Unreleased.
 
 ### Added
 
+- **Customers, lists and the export (Stage A, A7 and the rest of A8).**
+  - `scripts/load_customers.py` loads customers from a CSV until Stripe sync exists; the made-up
+    example is in `tests/fixtures/customers/`, and real files are kept out of git.
+  - `lists/build_lists.py` makes one Draft list per Trial or Active customer: their filters, no
+    lead sent to them before, the 25 most valuable.
+  - `lists/export.py` writes each customer's Excel file, CSV and email table to `output/<week>/`,
+    with links to the city's permit pages.
+  - `python -m sitestart.scheduler.mark_sent` marks lists Sent after you email them by hand.
+  - `run_week` now runs the whole sequence through `build_lists`.
+  - Migration `0003` adds `leads.issued_date`, which `enrich` copies from the permit.
 - **`enrich` and `label` (Stage A, rest of A6).**
   - ADR-027: the Sunday order is collect, match, enrich, label, so duplicates merge before
     anything is labelled.
@@ -111,6 +121,6 @@ Nothing has been released yet, so every change so far is under Unreleased.
 - `docs/data-sources.md` now lists the decisions and their ADRs instead of open questions, and its
   dry run uses the final rules: 118 leads, 10 Waiting, 2 Hold and 168 Excluded.
 - The Software design document moved from `docs/adr/design.md` to `docs/design.md`.
-- Runtime dependencies added: SQLAlchemy, psycopg, Alembic, python-dotenv, tzdata, httpx2 and the Anthropic SDK.
+- Runtime dependencies added: SQLAlchemy, psycopg, Alembic, python-dotenv, tzdata, httpx2, the Anthropic SDK and openpyxl.
 - `.env.example` says to use Supabase's Session pooler connection string and adds `TEST_DATABASE_URL`.
 - The README covers Postgres for tests, running migrations and changing the schema.

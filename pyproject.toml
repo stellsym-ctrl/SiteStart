@@ -17,6 +17,8 @@ dependencies = [
     "httpx2>=2.13",
     # integrations: Claude, for labelling permits (ADR-009)
     "anthropic>=1.11",
+    # lists: the Excel file customers receive
+    "openpyxl>=3.1",
 ]
 
 [project.optional-dependencies]

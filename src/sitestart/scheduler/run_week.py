@@ -21,6 +21,7 @@ from sitestart.core.database import transaction
 from sitestart.core.outcome import Outcome
 from sitestart.ingestion import collect
 from sitestart.leads import enrich, label, match
+from sitestart.lists import build_lists
 from sitestart.monitoring import repository as runs
 
 Program = Callable[..., Outcome]
@@ -31,6 +32,7 @@ PROGRAMS: dict[str, Program] = {
     "match": match.run,
     "enrich": enrich.run,  # before label (ADR-027)
     "label": label.run,
+    "build_lists": build_lists.run,
 }
 
 log = logging.getLogger(__name__)

@@ -1,0 +1,5 @@
+name,emails,status,zip_codes,categories,minimum_value,contractor_type,excluded_licenses
+Example Tile Supply,orders@example-tile.test,Trial,94116;94122;94121;94118;94127;94131,Kitchen or bath remodel;Interior remodel,30000,,
+Example Downtown Glass,sales@example-glass.test;owner@example-glass.test,Active,94104;94105;94108;94111,Tenant improvement,100000,General,727637
+Example Any Leads,hello@example-any.test,Active,,,,,
+Example Paused Co,paused@example-paused.test,Paused,,,,,

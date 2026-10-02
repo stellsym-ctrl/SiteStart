@@ -17,8 +17,9 @@ dist/
 .coverage
 htmlcov/
 
-# Local output (generated lists, downloads)
+# Local output (generated lists, downloads) and real customer files
 output/
+/customers*.csv
 *.xlsx
 !tests/fixtures/**/*.xlsx
 
