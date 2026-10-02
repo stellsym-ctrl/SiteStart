@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -68,3 +69,46 @@ def test_lead_and_excluded_are_never_changed(conn):
     assert written == 0
     assert (stored(conn, "A").status, stored(conn, "A").week) == ("Lead", WEEK)
     assert stored(conn, "B").status == "Excluded"
+
+
+# --- enrich ----------------------------------------------------------------------------------
+
+
+def test_enrichment_is_stored_on_leads_only(conn):
+    repository.save_evaluations(
+        conn, [Evaluation("A", WEEK, "Lead", None, "1"), Evaluation("B", WEEK, "Excluded", "x")]
+    )
+    filled = repository.Enrichment(
+        "A", "1 Main St", "94110", "Mission", "ACME", "(415) 555 0100", "General", 4
+    )
+    updated = repository.save_enrichment(conn, [filled, replace(filled, permit_number="B")])
+    assert updated == 1
+    lead = stored(conn, "A")
+    assert (lead.address, lead.contractor_type, lead.activity) == ("1 Main St", "General", 4)
+    assert stored(conn, "B").address is None
+
+
+def test_week_leads_lists_only_that_weeks_leads(conn):
+    repository.save_evaluations(
+        conn,
+        [
+            Evaluation("A", WEEK, "Lead"),
+            Evaluation("B", NEXT_WEEK, "Lead"),
+            Evaluation("C", WEEK, "Waiting"),
+        ],
+    )
+    assert [row.permit_number for row in repository.week_leads(conn, WEEK)] == ["A"]
+
+
+def test_merging_folds_duplicates_into_the_keeper(conn):
+    repository.save_evaluations(
+        conn,
+        [
+            Evaluation("A", WEEK, "Lead", None, "1", Decimal("300000")),
+            Evaluation("B", WEEK, "Lead", None, "1", Decimal("500000")),
+        ],
+    )
+    repository.merge_leads(conn, "B", ["A"], Decimal("800000"), ["A"])
+    keeper, merged = stored(conn, "B"), stored(conn, "A")
+    assert (keeper.status, keeper.value, keeper.merged_permit_numbers) == ("Lead", 800000, ["A"])
+    assert (merged.status, merged.reason) == ("Excluded", "merged into B")

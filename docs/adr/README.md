@@ -39,6 +39,8 @@ what was rejected.
 | [024](0024-waiting-and-hold-rechecked-leads-final.md) | Waiting and Hold permits are rechecked for 4 weeks; Leads and Excluded are final | Accepted |
 | [025](0025-duplicate-leads-same-contractor-and-street-address.md) | A contractor's leads at the same street address in the same week become one lead | Accepted |
 | [026](0026-merged-lead-value-is-the-sum.md) | A merged lead's value is the sum of its permits' values | Accepted |
+| [027](0027-enrich-runs-before-label.md) | enrich runs before label | Accepted |
+| [028](0028-claude-writes-every-summary.md) | Claude writes every lead's summary; rules decide the category where they match | Accepted |
 
 ## Template for new decisions
 

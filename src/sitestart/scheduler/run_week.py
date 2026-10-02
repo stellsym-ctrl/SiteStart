@@ -20,7 +20,7 @@ from sitestart.core.clock import Week
 from sitestart.core.database import transaction
 from sitestart.core.outcome import Outcome
 from sitestart.ingestion import collect
-from sitestart.leads import match
+from sitestart.leads import enrich, label, match
 from sitestart.monitoring import repository as runs
 
 Program = Callable[..., Outcome]
@@ -29,6 +29,8 @@ Program = Callable[..., Outcome]
 PROGRAMS: dict[str, Program] = {
     "collect": collect.run,
     "match": match.run,
+    "enrich": enrich.run,  # before label (ADR-027)
+    "label": label.run,
 }
 
 log = logging.getLogger(__name__)

@@ -17,9 +17,41 @@ DEFAULT_MINIMUM_VALUE = "default_minimum_value"
 EMAIL_TEMPLATE = "email_template"
 ALERT_EMAIL = "alert_email"
 
+# A draft for the founder to edit: docs/categories.md explains each category. The keyword rules
+# in leads/label_rules.py and the instruction below use these names.
+DRAFT_CATEGORIES = [
+    "Kitchen or bath remodel",
+    "Interior remodel",
+    "Tenant improvement",
+    "Addition",
+    "New construction",
+    "ADU or unit legalization",
+    "Seismic or foundation",
+    "Roofing",
+    "Windows, doors or siding",
+    "Facade, decks and repairs",
+    "Fire protection",
+    "Mechanical, electrical or plumbing",
+    "Solar or EV charging",
+]
+
+DRAFT_AI_INSTRUCTION = (
+    "Each message is the work description from one San Francisco building permit. Choose the one "
+    "category that best describes the main work, and write a plain-English summary of the work "
+    "in one sentence of at most 20 words, spelling out abbreviations such as (e) existing, (n) "
+    "new, 2/f second floor and ti tenant improvement.\n\n"
+    "Kitchen or bath remodel is work limited to kitchens and bathrooms. If the job also changes "
+    "other rooms (bedrooms, living or family rooms, layout, stairs), it is an Interior remodel. "
+    "Tenant improvement is interior work in offices, shops, restaurants and other commercial "
+    "space. Addition adds floor area outside the existing building. A new or legalized dwelling "
+    "unit is ADU or unit legalization, even if built new. Work that is mainly a foundation or "
+    "seismic strengthening is Seismic or foundation, even if it also adds a room. Use Other "
+    "for wireless antennas, demolition, permit renewals and anything that fits no category."
+)
+
 DEFAULTS: dict[str, Any] = {
-    CATEGORIES: [],
-    AI_INSTRUCTION: None,
+    CATEGORIES: DRAFT_CATEGORIES,
+    AI_INSTRUCTION: DRAFT_AI_INSTRUCTION,
     DEFAULT_MINIMUM_VALUE: 25000,
     EMAIL_TEMPLATE: None,
     ALERT_EMAIL: None,

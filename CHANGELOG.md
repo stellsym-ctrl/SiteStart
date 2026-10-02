@@ -7,6 +7,19 @@ Nothing has been released yet, so every change so far is under Unreleased.
 
 ### Added
 
+- **`enrich` and `label` (Stage A, rest of A6).**
+  - ADR-027: the Sunday order is collect, match, enrich, label, so duplicates merge before
+    anything is labelled.
+  - ADR-028: Claude writes every lead's summary; keyword rules decide the category where they
+    match.
+  - `leads/enrich.py` adds the address, ZIP code, neighborhood, contractor name, phone and type,
+    and 52-week activity, then merges duplicates (ADR-025, ADR-026). The week of Sep 20–26 goes
+    from 121 leads to 112.
+  - `leads/label_rules.py` and `leads/label.py`: keyword rules first, then Claude. Without an API
+    key, rule categories are kept and the run is flagged until summaries can be written.
+  - `docs/categories.md`: a draft list of 13 categories plus Other for the founder to edit.
+  - `tests/fixtures/labels/reference_set.csv`: 198 permits labelled by hand. The rules must stay
+    at least 95% right on the ones they label and label at least 60%.
 - **`match` (Stage A, first part of A6).**
   - ADR-024: Waiting and Hold permits are rechecked each week for 4 weeks after their issue
     week, then excluded; Lead and Excluded are final; a late lead joins the week it became one.
@@ -80,6 +93,8 @@ Nothing has been released yet, so every change so far is under Unreleased.
 
 ### Changed
 
+- The draft category list and labelling instruction are the Settings defaults.
+- `run_week` runs `collect`, `match`, `enrich` and `label`, and prints each merge.
 - `Outcome` gains `notes`: lines shown in the run output but not stored, such as Hold permits.
 - The CSLB test sample gains Swinerton Builders' license 92, which the sample week's contacts
   write as `000092`. `docs/data-sources.md` no longer calls `000092` a placeholder.

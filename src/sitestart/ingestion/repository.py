@@ -117,6 +117,43 @@ def licenses(conn: Connection, license_numbers: Sequence[str]) -> dict[str, Row]
     return {row.license_number: row for row in conn.execute(statement)}
 
 
+def contractor_activity(
+    conn: Connection, license_numbers: Sequence[str], first_day: date, last_day: date
+) -> dict[str, int]:
+    """For each license, how many permits issued from first_day through last_day name it as
+    contractor. Leading zeros are ignored on both sides, as in match ("000092" is license 92).
+    """
+    trimmed = sa.func.trim(contacts.c.license1)
+    license_number = sa.case(
+        (trimmed.regexp_match("^[0-9]+$"), sa.func.ltrim(trimmed, "0")), else_=trimmed
+    )
+    start = datetime.combine(first_day, time())
+    end = datetime.combine(last_day + timedelta(days=1), time())
+    current = _current_permits(
+        permits.c.permit_number.in_(
+            sa.select(permits.c.permit_number).where(
+                permits.c.issued_date >= start, permits.c.issued_date < end
+            )
+        )
+    )
+    issued_in_range = sa.select(current.c.permit_number).where(
+        current.c.issued_date >= start, current.c.issued_date < end
+    )
+    statement = (
+        sa.select(
+            license_number.label("license_number"),
+            sa.func.count(sa.distinct(contacts.c.permit_number)),
+        )
+        .where(
+            contacts.c.role == "contractor",
+            contacts.c.permit_number.in_(issued_in_range),
+            license_number.in_([n.lstrip("0") or n for n in license_numbers]),
+        )
+        .group_by(license_number)
+    )
+    return dict(conn.execute(statement).all())
+
+
 def contractors_list_date(conn: Connection) -> date | None:
     """The date of the stored CSLB snapshot, or None if there isn't one."""
     return conn.execute(sa.select(sa.func.max(contractors.c.list_date))).scalar_one()

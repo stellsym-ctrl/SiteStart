@@ -7,6 +7,7 @@ import json
 import re
 from pathlib import Path
 
+import anthropic
 import httpx2
 
 from sitestart.integrations import cslb, datasf
@@ -106,3 +107,38 @@ class FakeCSLB:
 def csv_response(body: bytes | None = None) -> httpx2.Response:
     content = CSLB_SAMPLE.read_bytes() if body is None else body
     return httpx2.Response(200, content=content, headers={"content-type": "text/csv"})
+
+
+class FakeClaude:
+    """Answers like the Messages API: always the same category and summary, or an error status,
+    or a refusal. Records each request body."""
+
+    def __init__(
+        self, category="Interior remodel", summary="Remodel the unit.", status=200, refuse=False
+    ):
+        self.category, self.summary, self.status, self.refuse = category, summary, status, refuse
+        self.bodies: list[dict] = []
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        self.bodies.append(json.loads(request.content))
+        if self.status != 200:
+            error = {"type": "error", "error": {"type": "overloaded_error", "message": "busy"}}
+            return httpx2.Response(self.status, json=error)
+        text = json.dumps({"category": self.category, "summary": self.summary})
+        return httpx2.Response(
+            200,
+            json={
+                "id": "msg_fake",
+                "type": "message",
+                "role": "assistant",
+                "model": "claude-haiku-4-5",
+                "content": [] if self.refuse else [{"type": "text", "text": text}],
+                "stop_reason": "refusal" if self.refuse else "end_turn",
+                "stop_sequence": None,
+                "usage": {"input_tokens": 500, "output_tokens": 20},
+            },
+        )
+
+    def client(self) -> anthropic.Anthropic:
+        http = anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(self))
+        return anthropic.Anthropic(api_key="test-key", http_client=http, max_retries=0)
