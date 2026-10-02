@@ -7,6 +7,15 @@ Nothing has been released yet, so every change so far is under Unreleased.
 
 ### Added
 
+- **The full-pipeline test (Stage A, first part of A9).** `tests/integration/test_pipeline.py`
+  runs `run_week` on the saved sample week with the real programs, faking only DataSF, CSLB and
+  Claude. It checks that:
+  - each customer's list and files come out as expected;
+  - running the week again changes nothing;
+  - lists are still built while Claude is down, and the next run adds the summaries;
+  - on a new database, nothing runs until CSLB serves its file.
+- **`docs/dashboard-brief.md`:** what is built and left, and the facts, schema gaps and open
+  questions for designing the dashboard.
 - **Customers, lists and the export (Stage A, A7 and the rest of A8).**
   - `scripts/load_customers.py` loads customers from a CSV until Stripe sync exists; the made-up
     example is in `tests/fixtures/customers/`, and real files are kept out of git.

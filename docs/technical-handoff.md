@@ -1,6 +1,6 @@
 # Technical handoff
 
-Last updated: 2026-10-02, after customers, `build_lists`, the export and `mark_sent` (A7 and A8 done).
+Last updated: 2026-10-02, after the full-pipeline test (the first part of A9).
 
 This page is for an engineer picking up SiteStart mid-build. It covers what exists, how to run
 it, the decisions made since the design, and what to build next. Update it when you finish a
@@ -18,7 +18,7 @@ on Monday. The system is one Python app, one Postgres database on Supabase and o
 
 | Stage | Due | State |
 | --- | --- | --- |
-| A. MVP: pipeline run by one command, lists sent by hand | Fri Oct 23 | **In progress.** The whole pipeline runs by one command and writes customers' files; only A9 remains (a full-pipeline test, then the first live run) |
+| A. MVP: pipeline run by one command, lists sent by hand | Fri Oct 23 | **In progress.** The whole pipeline runs by one command, writes customers' files and is tested end to end; only the first live run on Supabase remains (the rest of A9) |
 | B. Automated core: scheduling, checks, sending, Stripe/Tally sync, main dashboard tabs | Sun Nov 15 | Not started |
 | C. Full dashboard: replies, Leads and Replies tabs | Fri Dec 18 | Not started |
 
@@ -50,7 +50,13 @@ on Monday. The system is one Python app, one Postgres database on Supabase and o
   customers, the week of Sep 20–26 gives lists of 25, 7 and 6 leads, written as Excel, CSV and
   an email table to `output/2026-09-20/`.
 
-**Not started:** A9 (`tests/integration/`) and the first live run.
+- The full-pipeline test (first part of A9): `run_week` runs every program in order on the
+  sample week, with only DataSF, CSLB and Claude faked. It also checks that running the week
+  again changes nothing, that lists are still built while Claude is down, and that a new database
+  waits for CSLB.
+
+**Not started:** the first live run on Supabase (rest of A9). It needs the Supabase project and,
+for summaries, the Anthropic API key.
 
 ## Read these first
 
@@ -61,6 +67,8 @@ on Monday. The system is one Python app, one Postgres database on Supabase and o
 3. [data-sources.md](data-sources.md): what DataSF and CSLB actually return, their quirks, and a
    dry run of last week's permits through the `match` rules.
 4. [CHANGELOG.md](../CHANGELOG.md): what changed and when.
+5. [dashboard-brief.md](dashboard-brief.md): notes and open questions for designing the dashboard
+   (Stage B and C).
 
 ## Setup
 
@@ -75,7 +83,8 @@ brew install postgresql@17    # or any running Postgres; database tests need one
 
 | Check | Command |
 | --- | --- |
-| Tests (294, about 18 seconds; live tests skipped) | `pytest` |
+| Tests (298, about 20 seconds; live tests skipped) | `pytest` |
+| Just the full-pipeline test | `pytest tests/integration` |
 | Load customers from a CSV | `python scripts/load_customers.py customers.csv` |
 | Mark a week's lists sent after emailing them | `python -m sitestart.scheduler.mark_sent --week 2026-09-20` |
 | Live checks against DataSF, CSLB and Claude (about 2 minutes; Claude needs `ANTHROPIC_API_KEY`) | `RUN_LIVE=1 pytest -m live` |
@@ -134,6 +143,7 @@ back. Without a reachable server, the database tests skip locally but fail in CI
 | `tests/conftest.py` | The `engine` fixture (per session), `conn` (rolled back after each test), `committing_engine` (for code that commits its own transactions; empties every table afterwards) and `alembic_cfg`. Skips tests marked `live` unless `RUN_LIVE=1` |
 | `tests/unit/core/` | Tests for every `core` module, including one that the models match the migrations and one that downgrading and upgrading works |
 | `tests/unit/integrations/` | Offline tests: a mock transport serves the saved samples, filtered and paged the way DataSF does, and a fake Messages API drives the real Anthropic SDK. `test_live.py` holds the opt-in live checks |
+| `tests/integration/test_pipeline.py` | A9: `run_week` with the real programs in their real order on the sample week, with fake DataSF, CSLB and Claude. Checks the leads, lists and files; that a rerun changes nothing; that lists are still built while Claude is down and summaries are added on the next run; and that a new database runs nothing until CSLB serves its file |
 | `tests/fixtures/` | Real DataSF permits and contacts for the week of Sep 20–26, 2026, and 212 CSLB license rows (including Swinerton's license 92, which the week's contacts write as `000092`). Personal names and homeowner fields are removed |
 | `feedback/`, `dashboard/` | Empty except for `__init__.py` |
 
@@ -258,7 +268,19 @@ Stage A, in order:
 
 | # | Work | Rules it follows | Est. |
 | --- | --- | --- | --- |
-| A9 | `tests/integration/`: the full pipeline on the fixtures, then a first live run on Supabase | – | 1 h |
+| A9 | The first live run on Supabase (the full-pipeline test is done) | – | 30 min |
+
+The first live run, once `DATABASE_URL` (the Session pooler string) and `ANTHROPIC_API_KEY` are
+in `.env`:
+
+1. `alembic upgrade head` creates the tables.
+2. `python scripts/backfill_history.py` loads 3 years of history, which the 52-week activity
+   needs. Locally this took 4 minutes; over the network it may take longer, and it can be rerun.
+3. `python scripts/load_customers.py <file>`, only with real customers. Without customers,
+   `build_lists` makes no lists, but every other program still runs.
+4. `python -m sitestart.scheduler.run_week`, after about 7:05 a.m. Pacific. A new database has no
+   CSLB snapshot to fall back on, and CSLB served an empty file until about 7 a.m. on 2026-10-01.
+5. Check that every row in `runs` is OK, then look at the files in `output/<week>/`.
 
 Stage B and C items are listed in design.md under "Build order". Before Stage B, unmatched Tally
 responses need somewhere to live: a new table or field, with an ADR.
@@ -271,7 +293,7 @@ responses need somewhere to live: a new table or field, with an ADR.
    Options: ask DataSF or DBI whether contractor and valuation fields are planned for the
    PermitSF dataset; accept a narrower product built on what stays in DBI; or look into other
    sources. This doesn't block Stage A.
-2. A Supabase project and its Session pooler connection string, before A9.
+2. A Supabase project and its Session pooler connection string, for the first live run (A9).
 3. Edits to the draft category list (`docs/categories.md`), which has four questions at the end.
 4. An Anthropic API key, for live labelling and the live Claude check.
 5. Optional: a free DataSF app token (`DATASF_APP_TOKEN`), to avoid throttling.
