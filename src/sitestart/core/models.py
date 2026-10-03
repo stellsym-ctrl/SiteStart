@@ -1,4 +1,4 @@
-"""The 11 table definitions (ADR-014).
+"""The 12 table definitions (ADR-014).
 
 Only the owning feature's repository.py reads or writes a table (ADR-012). Changes to these
 definitions need a matching migration in migrations/; a test checks that the two agree.
@@ -266,6 +266,19 @@ runs = sa.Table(
     _text_array("flags"),  # why a run finished Flagged
     _one_of("status", RUN_STATUSES),
     sa.Index(None, "program", "started_at"),
+)
+
+# --- dashboard -----------------------------------------------------------------------------------
+
+# One row per dashboard sign-in (ADR-030). The cookie holds the session id; only a keyed hash of it
+# is stored, and nothing about who signed in, since only the owner can.
+sessions = sa.Table(
+    "sessions",
+    metadata,
+    sa.Column("id_hash", sa.Text, primary_key=True),
+    sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("revoked_at", sa.DateTime(timezone=True)),
 )
 
 # --- core ----------------------------------------------------------------------------------------

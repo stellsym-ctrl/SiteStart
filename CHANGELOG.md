@@ -7,6 +7,17 @@ Nothing has been released yet, so every change so far is under Unreleased.
 
 ### Added
 
+- **Owner-only Google sign-in for the dashboard (ADR-030),** ready for the dashboard to use.
+  - Only `OWNER_EMAIL` can sign in. Google is asked for `openid email` only, so no names are
+    received. Every other account sees "This account doesn't have access." and nothing about it
+    is kept.
+  - `integrations/google_signin.py` checks the ID token's signature, issuer, audience, expiry,
+    nonce and verified email.
+  - `dashboard/auth.py` keeps sessions on the server for 12 hours, in a new `sessions` table
+    (migration `0004`), storing only a keyed hash of each session id. Signing out ends a
+    session at once.
+  - New settings `OWNER_EMAIL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and
+    `SESSION_SECRET` replace `DASHBOARD_PASSWORD`. New dependency: PyJWT.
 - **The full-pipeline test (Stage A, first part of A9).** `tests/integration/test_pipeline.py`
   runs `run_week` on the saved sample week with the real programs, faking only DataSF, CSLB and
   Claude. It checks that:
@@ -112,6 +123,7 @@ Nothing has been released yet, so every change so far is under Unreleased.
 
 ### Changed
 
+- ADR-003's password is superseded by ADR-030; the rest of ADR-003 stands.
 - The draft category list and labelling instruction are the Settings defaults.
 - `run_week` runs `collect`, `match`, `enrich` and `label`, and prints each merge.
 - `Outcome` gains `notes`: lines shown in the run output but not stored, such as Hold permits.

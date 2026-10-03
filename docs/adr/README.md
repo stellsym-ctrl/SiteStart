@@ -15,7 +15,7 @@ what was rejected.
 | --- | --- | --- |
 | [001](0001-one-python-app.md) | One Python app, not separate services | Accepted |
 | [002](0002-one-postgres-database-on-supabase.md) | One Postgres database on Supabase | Accepted |
-| [003](0003-streamlit-dashboard.md) | Streamlit for the dashboard | Accepted |
+| [003](0003-streamlit-dashboard.md) | Streamlit for the dashboard | Accepted; password superseded by ADR-030 |
 | [004](0004-one-hourly-job.md) | One hourly job that decides what's due, in Pacific time | Accepted |
 | [005](0005-pull-no-public-endpoints.md) | Pull from outside services; no public endpoints | Accepted |
 | [006](0006-person-approves-every-list.md) | A person approves every list before it's sent | Accepted |
@@ -41,6 +41,7 @@ what was rejected.
 | [026](0026-merged-lead-value-is-the-sum.md) | A merged lead's value is the sum of its permits' values | Accepted |
 | [027](0027-enrich-runs-before-label.md) | enrich runs before label | Accepted |
 | [028](0028-claude-writes-every-summary.md) | Claude writes every lead's summary; rules decide the category where they match | Accepted |
+| [030](0030-owner-only-google-sign-in.md) | Owner-only Google sign-in, with server-side sessions | Accepted |
 
 ## Template for new decisions
 

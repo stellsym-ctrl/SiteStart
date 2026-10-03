@@ -19,10 +19,11 @@ TABLES = {
     "runs",
     "label_examples",
     "settings",
+    "sessions",
 }
 
 
-def test_there_are_eleven_tables():
+def test_there_are_twelve_tables():
     assert set(metadata.tables) == TABLES
 
 

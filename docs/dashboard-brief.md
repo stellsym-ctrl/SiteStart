@@ -16,7 +16,7 @@ list and files for each customer, and a full-pipeline test runs it end to end on
 - **28 ADRs.** ADR-014 to ADR-028 were made during the build. ADR-014 is still Proposed, and
   ADR-007 is superseded by ADR-018.
 - **`core/`:** config, Postgres connections, the Pacific-time clock and Sunday-to-Saturday weeks,
-  the 11 tables, and the settings store. The settings store holds the draft categories and the
+  the 12 tables, and the settings store. The settings store holds the draft categories and the
   labelling instruction as defaults. `Outcome` is what every program returns: counts, flags
   (which turn a run amber) and notes.
 - **Database:** 3 migrations; tests run against real Postgres in CI.
@@ -84,7 +84,8 @@ the lawyer's sign-off (ADR-010).
 ## Part 3: Notes for brainstorming the dashboard
 
 ### 3.1 What the design fixes (ADR-003, ADR-006)
-- Streamlit, in Python, behind one password, for one user: the founder.
+- Streamlit, in Python, for one user: the founder. Sign-in is now owner-only Google sign-in
+  (ADR-030), not a password.
 - Six tabs: This week (home), Review, Customers, Leads, Replies and Settings. This week, Review,
   Customers and Settings come in Stage B; Leads and Replies in Stage C.
 - Nothing is sent without your approval.
@@ -254,7 +255,7 @@ Each needs a migration, and some need an ADR first:
   in forms with a save button.
 - **Editable tables:** `st.data_editor` suits removing leads from a list or tagging replies.
 - **Navigation:** a multipage app or tabs both fit the design's six tabs.
-- **Password:** one secret, stored on Render. There's no per-user login, and no record of who
-  did what.
+- **Sign-in:** owner-only Google sign-in with server-side sessions (ADR-030). There's one user,
+  so no record of who did what until multiple users get their own ADR.
 - **Performance** isn't a concern at this size: hundreds of leads a week and under 100
   customers.

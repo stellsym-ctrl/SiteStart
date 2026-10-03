@@ -1,6 +1,6 @@
 # Technical handoff
 
-Last updated: 2026-10-02, after the full-pipeline test (the first part of A9).
+Last updated: 2026-10-02, after the full-pipeline test (first part of A9) and the sign-in core (ADR-030).
 
 This page is for an engineer picking up SiteStart mid-build. It covers what exists, how to run
 it, the decisions made since the design, and what to build next. Update it when you finish a
@@ -25,7 +25,7 @@ on Monday. The system is one Python app, one Postgres database on Supabase and o
 **Done:**
 - The project skeleton, with feature folders and import rules enforced by import-linter.
 - A data check against live DataSF and CSLB data, with real samples saved as test fixtures.
-- `core/`: config, database, clock, the 11 table definitions and the settings store.
+- `core/`: config, database, clock, the 12 table definitions and the settings store.
 - Migration `0001`.
 - Tests on real Postgres, and CI.
 - ADR-014 to ADR-021.
@@ -55,6 +55,10 @@ on Monday. The system is one Python app, one Postgres database on Supabase and o
   again changes nothing, that lists are still built while Claude is down, and that a new database
   waits for CSLB.
 
+- Owner-only Google sign-in (ADR-030), without the dashboard around it: the Google client,
+  server-side sessions in a new `sessions` table (migration `0004`), and the four sign-in
+  settings. Sunday's framework test wires its routes into Streamlit and NiceGUI.
+
 **Not started:** the first live run on Supabase (rest of A9). It needs the Supabase project and,
 for summaries, the Anthropic API key.
 
@@ -62,7 +66,7 @@ for summaries, the Anthropic API key.
 
 1. [design.md](design.md): the Software design, covering programs, dashboard, data model and build
    order. It is the spec, but two of its lines are out of date (see Open items).
-2. [adr/README.md](adr/README.md): the 21 architecture decisions. ADR-014 onward were made during the
+2. [adr/README.md](adr/README.md): the 29 architecture decisions (ADR-029 is reserved for the dashboard framework). ADR-014 onward were made during the
    build and refine the design.
 3. [data-sources.md](data-sources.md): what DataSF and CSLB actually return, their quirks, and a
    dry run of last week's permits through the `match` rules.
@@ -116,9 +120,9 @@ back. Without a reachable server, the database tests skip locally but fail in CI
 | `src/sitestart/core/config.py` | Reads environment variables into a `Config`. `require(name)` raises an error that names the missing variable |
 | `src/sitestart/core/database.py` | `make_engine` and `get_engine` connect to Postgres with psycopg 3 and prepared statements off, which Supabase's pooler needs. `transaction()` commits, or rolls back if an error is raised |
 | `src/sitestart/core/clock.py` | Pacific time: `now()`, `to_pacific()` and `at(day, hour)`. `Week` is a Sunday-to-Saturday week; `Week.just_ended(now)` is the week a Sunday run collects |
-| `src/sitestart/core/models.py` | The 11 tables as SQLAlchemy Core `Table`s, plus the allowed status values (`LEAD_STATUSES`, `LIST_STATUSES` and so on) |
+| `src/sitestart/core/models.py` | The 12 tables as SQLAlchemy Core `Table`s, plus the allowed status values (`LEAD_STATUSES`, `LIST_STATUSES` and so on) |
 | `src/sitestart/core/settings_store.py` | `get`, `get_all` and `save` for the settings table, which holds JSON values. Unknown setting names raise an error. Defaults include the draft category list and the labelling instruction (`DRAFT_CATEGORIES`, `DRAFT_AI_INSTRUCTION`) |
-| `migrations/` | Alembic, configured in `pyproject.toml` (there is no `alembic.ini`). `0001` creates the 11 tables |
+| `migrations/` | Alembic, configured in `pyproject.toml` (there is no `alembic.ini`). `0001` creates the first 11 tables |
 | `src/sitestart/integrations/datasf.py` | `fetch_permits_issued(first_day, last_day)`, `fetch_contractor_contacts(permit_numbers)` and `missing_columns(dataset)`. Returns `PermitRow` and `ContactRow` records whose fields match the permits and contacts tables. Pages 50,000 rows at a time; retries throttling and outages, then raises `DataSFUnavailable` |
 | `src/sitestart/integrations/cslb.py` | `download_license_master(dest)` streams the 78 MB file to disk and rejects error pages and truncated downloads; `read_licenses(path)` yields `LicenseRow` records one at a time, with classifications normalized. Errors: `CSLBUnavailable` (retry later), `CSLBFormatChanged` (needs a code change) |
 | `src/sitestart/integrations/claude.py` | `label_permit(description, categories, instruction, examples)` returns a `Label`: a category from the list or "Other", a one-line summary, a `refused` flag and token counts. Uses `claude-haiku-4-5` with a JSON schema whose category enum is the configured list plus Other, and re-checks the answer (ADR-009). The instruction, categories and examples form a cached system prompt (Haiku only caches from 4,096 tokens). Errors: `ClaudeUnavailable` (connection, 429, 5xx, 529 after the SDK's 4 retries), `ClaudeError` (anything else) |
@@ -138,14 +142,17 @@ back. Without a reachable server, the database tests skip locally but fail in CI
 | `src/sitestart/scheduler/mark_sent.py` | Marks a week's lists Sent, for all customers or one by email |
 | `src/sitestart/monitoring/repository.py` | `start_run`, `finish_run`, `fail_run` for the runs table |
 | `src/sitestart/scheduler/run_week.py` | The single command. Runs the programs in `PROGRAMS` in order for one week, records each run, stops at the first failure. `run_hourly` will reuse `run_week()` in Stage B |
-| `migrations/versions/0002_*`, `0003_*` | Add `runs.flags`, and `leads.issued_date` (copied by `enrich`, because `lists` may not read permits) |
-| `tests/fakes.py` | Shared saved samples and fake DataSF, CSLB and Claude services, imported as `from fakes import ...` |
+| `migrations/versions/0002_*`, `0003_*`, `0004_*` | Add `runs.flags`; `leads.issued_date` (copied by `enrich`, because `lists` may not read permits); the `sessions` table |
+| `src/sitestart/integrations/google_signin.py` | `authorization_url` (scopes `openid email` only, PKCE), `exchange_code`, and `verify_id_token`: signature against Google's keys (fetched with httpx2 and cached, refetched at most once a minute for an unknown key id), issuer, audience, expiry, nonce and `email_verified`. Returns the email in lowercase. Errors: `GoogleUnavailable`, `GoogleSignInError` |
+| `src/sitestart/dashboard/auth.py` | The sign-in steps a framework calls: `start_sign_in` (Google URL plus a signed 10-minute state cookie), `finish_sign_in` (checks state, nonce and `OWNER_EMAIL`, starts a 12-hour session), `signed_in`, `sign_out`. `SignInRefused` carries "This account doesn't have access."; cookie names and `COOKIE_OPTIONS` (Secure, HttpOnly, SameSite=Lax) are here |
+| `src/sitestart/dashboard/repository.py` | The sessions table: `create_session`, `is_live`, `revoke_session`. Only an HMAC of the session id is stored |
+| `tests/fakes.py` | Shared saved samples and fake DataSF, CSLB, Claude and Google services (`FakeGoogle` signs ID tokens with a test key), imported as `from fakes import ...` |
 | `tests/conftest.py` | The `engine` fixture (per session), `conn` (rolled back after each test), `committing_engine` (for code that commits its own transactions; empties every table afterwards) and `alembic_cfg`. Skips tests marked `live` unless `RUN_LIVE=1` |
 | `tests/unit/core/` | Tests for every `core` module, including one that the models match the migrations and one that downgrading and upgrading works |
 | `tests/unit/integrations/` | Offline tests: a mock transport serves the saved samples, filtered and paged the way DataSF does, and a fake Messages API drives the real Anthropic SDK. `test_live.py` holds the opt-in live checks |
 | `tests/integration/test_pipeline.py` | A9: `run_week` with the real programs in their real order on the sample week, with fake DataSF, CSLB and Claude. Checks the leads, lists and files; that a rerun changes nothing; that lists are still built while Claude is down and summaries are added on the next run; and that a new database runs nothing until CSLB serves its file |
 | `tests/fixtures/` | Real DataSF permits and contacts for the week of Sep 20–26, 2026, and 212 CSLB license rows (including Swinerton's license 92, which the week's contacts write as `000092`). Personal names and homeowner fields are removed |
-| `feedback/`, `dashboard/` | Empty except for `__init__.py` |
+| `feedback/` | Empty except for `__init__.py` |
 
 ## Conventions
 
@@ -164,7 +171,7 @@ These come from the design's organizing rules and ADR-014. Follow them in new co
 - **Each table has one owner.** Only the owning feature's `repository.py` touches its table:
   `ingestion` owns permits, contacts and contractors; `leads` owns leads and label_examples;
   `lists` owns lists and list_items; `customers` owns customers; `feedback` owns replies;
-  `monitoring` owns runs; `core/settings_store.py` owns settings.
+  `monitoring` owns runs; `dashboard` owns sessions; `core/settings_store.py` owns settings.
 - **Only `integrations/` calls outside services.** Clients return typed records whose fields match
   the table they feed (a test checks each one), take an optional `client` for tests, and raise a
   `...Unavailable` error for problems worth retrying later.
@@ -199,6 +206,7 @@ These come from the design's organizing rules and ADR-014. Follow them in new co
 | [026](adr/0026-merged-lead-value-is-the-sum.md) | A merged lead's value is the sum of its permits' values; the $25,000 threshold stays per permit | `enrich` |
 | [027](adr/0027-enrich-runs-before-label.md) | The Sunday order is collect, match, enrich, label, build_lists, check: merge first, then label only the leads that remain | `run_week` |
 | [028](adr/0028-claude-writes-every-summary.md) | Claude writes every summary; keyword rules decide the category where they match | `label` |
+| [030](adr/0030-owner-only-google-sign-in.md) | Only `OWNER_EMAIL` can sign in, with Google (`openid email`, no names); sessions are server-side for 12 hours; replaces ADR-003's password. Multiple users wait for their own ADR | `dashboard/auth.py`, `integrations/google_signin.py` |
 
 **`match` details (implementation, no ADR):**
 - Checks run cheapest first: status, then value, then contractor (Waiting), owner-builder,
@@ -297,9 +305,12 @@ responses need somewhere to live: a new table or field, with an ADR.
 3. Edits to the draft category list (`docs/categories.md`), which has four questions at the end.
 4. An Anthropic API key, for live labelling and the live Claude check.
 5. Optional: a free DataSF app token (`DATASF_APP_TOKEN`), to avoid throttling.
-6. The first customers' filters (ZIP codes, categories, minimum value), for A7.
-7. A decision on ADR-014, which is still Proposed.
-8. The lawyer's written sign-off required by ADR-010, before the first sale.
+6. For the Sunday framework test: a Google OAuth client (Web application; consent screen
+   External, in Testing with the owner as the only test user; redirect URI
+   `http://localhost:<port>/auth/callback`) and the four sign-in settings in `.env`.
+7. The first customers' filters (ZIP codes, categories, minimum value), for A7.
+8. A decision on ADR-014, which is still Proposed.
+9. The lawyer's written sign-off required by ADR-010, before the first sale.
 
 **Known inconsistencies:**
 - design.md line 48 still says the newest row per permit number is the current version

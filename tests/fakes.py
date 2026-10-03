@@ -5,12 +5,17 @@ Import with `from fakes import ...` (pytest puts tests/ on the import path).
 
 import json
 import re
+import time
+import uuid
 from pathlib import Path
 
 import anthropic
 import httpx2
+import jwt
+from cryptography.hazmat.primitives.asymmetric import rsa
+from jwt.algorithms import RSAAlgorithm
 
-from sitestart.integrations import cslb, datasf
+from sitestart.integrations import cslb, datasf, google_signin
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 PERMIT_ROWS = json.loads(
@@ -142,3 +147,62 @@ class FakeClaude:
     def client(self) -> anthropic.Anthropic:
         http = anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(self))
         return anthropic.Anthropic(api_key="test-key", http_client=http, max_retries=0)
+
+
+# One RSA key for every FakeGoogle (each has its own key id), so tests don't wait to make keys.
+_GOOGLE_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+class FakeGoogle:
+    """Google's token endpoint and signing keys. Mints ID tokens with its own test key.
+
+    Set `nonce` to the sign-in's nonce before the code is exchanged. Extra claims override the
+    defaults; a claim set to None is left out.
+    """
+
+    CLIENT_ID = "test-client.apps.googleusercontent.com"
+
+    def __init__(self, email="owner@example.com", token_status=200, keys_status=200, **claims):
+        self.email, self.claims = email, claims
+        self.token_status, self.keys_status = token_status, keys_status
+        self.key_id = uuid.uuid4().hex
+        self.nonce = "test-nonce"
+        self.requests: list[httpx2.Request] = []
+
+    def mint(self, key=None, key_id=None, algorithm="RS256", **overrides) -> str:
+        now = int(time.time())
+        claims = {
+            "iss": "https://accounts.google.com",
+            "aud": self.CLIENT_ID,
+            "sub": "109876543210",
+            "email": self.email,
+            "email_verified": True,
+            "iat": now,
+            "exp": now + 3600,
+            "nonce": self.nonce,
+            **self.claims,
+            **overrides,
+        }
+        claims = {name: value for name, value in claims.items() if value is not None}
+        headers = {"kid": key_id or self.key_id}
+        return jwt.encode(claims, key or _GOOGLE_KEY, algorithm=algorithm, headers=headers)
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        self.requests.append(request)
+        url = str(request.url).split("?")[0]
+        if url == google_signin.KEYS_URL:
+            key = RSAAlgorithm.to_jwk(_GOOGLE_KEY.public_key(), as_dict=True)
+            key.update(kid=self.key_id, alg="RS256", use="sig")
+            headers = {"cache-control": "public, max-age=21600, must-revalidate"}
+            return httpx2.Response(self.keys_status, json={"keys": [key]}, headers=headers)
+        if url == google_signin.TOKEN_URL:
+            if self.token_status != 200:
+                return httpx2.Response(self.token_status, json={"error": "invalid_grant"})
+            return httpx2.Response(200, json={"id_token": self.mint(), "access_token": "unused"})
+        return httpx2.Response(404)
+
+    def client(self) -> httpx2.Client:
+        return httpx2.Client(transport=httpx2.MockTransport(self))
+
+    def requests_to(self, url: str) -> list[httpx2.Request]:
+        return [r for r in self.requests if str(r.url).split("?")[0] == url]

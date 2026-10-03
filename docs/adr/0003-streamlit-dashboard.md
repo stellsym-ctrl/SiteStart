@@ -1,6 +1,6 @@
 # ADR-003: Streamlit for the dashboard
 
-Status: Accepted
+Status: Accepted. The password is superseded by ADR-030 (owner-only Google sign-in)
 Date: 2026-09-30
 
 ## Context

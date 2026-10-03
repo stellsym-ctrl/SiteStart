@@ -1,4 +1,4 @@
-"""Reads keys and the dashboard password from environment variables.
+"""Reads keys and the dashboard sign-in settings from environment variables.
 
 Every variable is listed, without values, in .env.example. Locally they come from .env; on Render,
 from the service's Environment tab. Real environment variables win over .env.
@@ -23,7 +23,10 @@ class Config:
     anthropic_api_key: str | None = None
     datasf_app_token: str | None = None
     # Stage B: dashboard, sending, customer sync
-    dashboard_password: str | None = None
+    owner_email: str | None = None  # the only account that can sign in (ADR-030)
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
+    session_secret: str | None = None
     postmark_server_token: str | None = None
     email_from_address: str | None = None
     reply_to_address: str | None = None
